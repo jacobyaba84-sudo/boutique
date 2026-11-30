@@ -1,0 +1,394 @@
+/**
+ * ====================================================================
+ * FICHIER : assets/css/style.css
+ * RÔLE : Feuille de styles principale - Design sobre, moderne et épuré.
+ * CONCEPTION : Mobile-first (adapté aux smartphones des commerçants).
+ * ====================================================================
+ * Pourquoi une approche Mobile-First ?
+ * Dans une boutique de quartier en Côte d'Ivoire, le commerçant utilise
+ * très souvent un smartphone ou une tablette au comptoir. Les styles
+ * par défaut ciblent donc les petits écrans, puis des media queries
+ * enrichissent la mise en page pour les écrans d'ordinateurs.
+ */
+
+/* ====================================================================
+   1. VARIABLES & RÉINITIALISATION DE BASE
+   ==================================================================== */
+:root {
+    --couleur-primaire: #1e40af;       /* Bleu sobre */
+    --couleur-primaire-hover: #1d4ed8;
+    --couleur-succes: #15803d;         /* Vert pour validation et confirmations */
+    --couleur-succes-fond: #dcfce7;
+    --couleur-alerte: #b91c1c;         /* Rouge pour erreurs et alertes de stock */
+    --couleur-alerte-fond: #fee2e2;
+    --couleur-texte: #1f2937;          /* Gris foncé pour lisibilité optimale */
+    --couleur-texte-secondaire: #4b5563;
+    --couleur-fond: #f3f4f6;           /* Fond de page légèrement grisé */
+    --couleur-carte: #ffffff;          /* Fond blanc pour les blocs de contenu */
+    --bordure: #e5e7eb;
+    --rayon: 8px;                      /* Arrondi harmonieux des coins */
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;            /* Inclut bordures et padding dans les largeurs */
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: var(--couleur-fond);
+    color: var(--couleur-texte);
+    line-height: 1.5;
+    font-size: 16px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ====================================================================
+   2. MISE EN PAGE & CONTENEURS
+   ==================================================================== */
+.conteneur {
+    width: 100%;
+    max-width: 1100px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+.principal {
+    flex: 1;                           /* Pousse le pied de page tout en bas */
+    padding-top: 24px;
+    padding-bottom: 32px;
+}
+
+/* ====================================================================
+   3. EN-TÊTE & MENU DE NAVIGATION (Mobile-First)
+   ==================================================================== */
+.entete-principale {
+    background-color: var(--couleur-carte);
+    border-bottom: 2px solid var(--bordure);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.navigation-conteneur {
+    display: flex;
+    flex-direction: column;            /* Mobile : disposition verticale */
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 12px;
+}
+
+.logo a {
+    text-decoration: none;
+    color: var(--couleur-primaire);
+    font-size: 1.25rem;
+    display: inline-block;
+}
+
+.menu-navigation {
+    list-style: none;
+    display: flex;
+    flex-direction: column;            /* Mobile : liens les uns sous les autres */
+    gap: 6px;
+}
+
+.menu-navigation a {
+    display: block;
+    padding: 10px 14px;
+    text-decoration: none;
+    color: var(--couleur-texte);
+    font-weight: 500;
+    border-radius: var(--rayon);
+    background-color: #f9fafb;
+    border: 1px solid var(--bordure);
+}
+
+.menu-navigation a:hover,
+.menu-navigation a:focus {
+    background-color: var(--couleur-primaire);
+    color: #ffffff;
+}
+
+.menu-navigation a.lien-gerant {
+    border-left: 4px solid #d97706;    /* Marqueur visuel pour l'espace gérant */
+}
+
+.zone-utilisateur {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid var(--bordure);
+    font-size: 0.9rem;
+}
+
+.badge-utilisateur {
+    color: var(--couleur-texte-secondaire);
+    font-weight: 500;
+}
+
+/* Adaptation écran large (Tablette & Ordinateur : à partir de 768px) */
+@media (min-width: 768px) {
+    .navigation-conteneur {
+        flex-direction: row;           /* Ordinateur : disposition horizontale */
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .menu-navigation {
+        flex-direction: row;           /* Menu horizontal sur grand écran */
+        align-items: center;
+        gap: 8px;
+    }
+
+    .menu-navigation a {
+        background-color: transparent;
+        border: none;
+        padding: 8px 12px;
+    }
+
+    .menu-navigation a:hover {
+        background-color: #e0e7ff;
+        color: var(--couleur-primaire);
+    }
+
+    .zone-utilisateur {
+        border-top: none;
+        padding-top: 0;
+        gap: 12px;
+    }
+}
+
+/* ====================================================================
+   4. COMPOSANT .carte (Blocs de contenu)
+   ==================================================================== */
+.carte {
+    background-color: var(--couleur-carte);
+    border-radius: var(--rayon);
+    border: 1px solid var(--bordure);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    padding: 20px;
+    margin-bottom: 24px;
+}
+
+.carte-titre {
+    margin-bottom: 16px;
+    font-size: 1.2rem;
+    color: var(--couleur-primaire);
+    border-bottom: 1px solid var(--bordure);
+    padding-bottom: 8px;
+}
+
+/* ====================================================================
+   5. MESSAGES DE NOTIFICATION (.alerte et .succes)
+   ==================================================================== */
+.alerte {
+    background-color: var(--couleur-alerte-fond);
+    color: var(--couleur-alerte);
+    border: 1px solid #fca5a5;
+    border-radius: var(--rayon);
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    font-weight: 500;
+}
+
+.succes {
+    background-color: var(--couleur-succes-fond);
+    color: var(--couleur-succes);
+    border: 1px solid #86efac;
+    border-radius: var(--rayon);
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    font-weight: 500;
+}
+
+/* ====================================================================
+   6. BOUTONS (.btn et variantes)
+   Boutons larges et faciles à toucher du doigt sur smartphone.
+   ==================================================================== */
+.btn {
+    display: inline-block;
+    padding: 12px 20px;                /* Hauteur minimale tactile ~44px */
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    border-radius: var(--rayon);
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.btn-primaire {
+    background-color: var(--couleur-primaire);
+    color: #ffffff;
+}
+.btn-primaire:hover {
+    background-color: var(--couleur-primaire-hover);
+}
+
+.btn-succes {
+    background-color: var(--couleur-succes);
+    color: #ffffff;
+}
+.btn-succes:hover {
+    background-color: #166534;
+}
+
+.btn-danger {
+    background-color: var(--couleur-alerte);
+    color: #ffffff;
+}
+.btn-danger:hover {
+    background-color: #991b1b;
+}
+
+.btn-secondaire {
+    background-color: #f3f4f6;
+    color: var(--couleur-texte);
+    border-color: #d1d5db;
+}
+.btn-secondaire:hover {
+    background-color: #e5e7eb;
+}
+
+.btn-deconnexion {
+    background-color: #fee2e2;
+    color: var(--couleur-alerte);
+    border-color: #fca5a5;
+}
+.btn-deconnexion:hover {
+    background-color: var(--couleur-alerte);
+    color: #ffffff;
+}
+
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 0.875rem;
+}
+
+.btn-large {
+    width: 100%;                       /* Pleine largeur sur mobile */
+}
+
+/* ====================================================================
+   7. TABLEAUX LISIBLES ET RESPONSIVES
+   ==================================================================== */
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;                  /* Permet de scroller horizontalement sur petit écran */
+    margin-bottom: 16px;
+    -webkit-overflow-scrolling: touch;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--couleur-carte);
+    text-align: left;
+}
+
+th, td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--bordure);
+}
+
+th {
+    background-color: #f9fafb;
+    color: var(--couleur-texte-secondaire);
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+tbody tr:hover {
+    background-color: #f8fafc;
+}
+
+.text-droite {
+    text-align: right;
+}
+
+.text-centre {
+    text-align: center;
+}
+
+/* ====================================================================
+   8. FORMULAIRES SIMPLES
+   ==================================================================== */
+.groupe-formulaire {
+    margin-bottom: 16px;
+}
+
+label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    color: var(--couleur-texte);
+}
+
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="date"],
+select,
+textarea {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 1rem;
+    border: 1px solid #d1d5db;
+    border-radius: var(--rayon);
+    background-color: #ffffff;
+    color: var(--couleur-texte);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--couleur-primaire);
+    box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.15);
+}
+
+/* ====================================================================
+   9. PIED DE PAGE
+   ==================================================================== */
+.pied-page {
+    background-color: var(--couleur-carte);
+    border-top: 1px solid var(--bordure);
+    padding: 20px 0;
+    text-align: center;
+    color: var(--couleur-texte-secondaire);
+    font-size: 0.875rem;
+    margin-top: auto;
+}
+/* Ajout des styles pour les badges d alertes */
+.badge-alerte {
+    display: inline-block;
+    background-color: var(--couleur-alerte);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+.badge-succes {
+    display: inline-block;
+    background-color: var(--couleur-succes);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 9999px;
+}
+.ligne-alerte {
+    background-color: #fef2f2 !important;
+}
+.ligne-alerte:hover {
+    background-color: #fee2e2 !important;
+}
