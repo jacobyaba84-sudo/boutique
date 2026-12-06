@@ -141,3 +141,73 @@ function enregistrer_action(
         error_log("Erreur enregistrement journal_actions : " . $e->getMessage());
     }
 }
+
+/**
+ * Construit l'URL absolue de base du site (ex: http://localhost/boutique/)
+ * afin d'envoyer des liens cliquables valides dans les e-mails.
+ */
+function url_absolue_base(): string {
+    $protocole = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $hote = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $base = defined('BASE_URL') ? BASE_URL : '/boutique/';
+    return $protocole . '://' . $hote . $base;
+}
+
+/**
+ * Envoie un e-mail HTML via PHPMailer en utilisant la configuration de config/mail.php.
+ * 
+ * Pourquoi passer par PHPMailer plutôt que mail() natif de PHP ?
+ * Sous WAMP (Windows), la fonction mail() native ne fonctionne pas sans serveur
+ * SMTP local configuré. PHPMailer permet de se connecter directement à un vrai
+ * serveur SMTP sécurisé (ex: Gmail avec TLS sur le port 587).
+ * 
+ * @param string $destinataire Adresse e-mail du destinataire.
+ * @param string $sujet Objet de l'e-mail.
+ * @param string $corps_html Contenu HTML du message.
+ * @return bool true si l'envoi a réussi, false sinon.
+ */
+function envoyer_email(string $destinataire, string $sujet, string $corps_html): bool {
+    $autoload = __DIR__ . '/../vendor/autoload.php';
+    $config_path = __DIR__ . '/../config/mail.php';
+
+    if (!file_exists($autoload) || !file_exists($config_path)) {
+        error_log("PHPMailer ou config/mail.php manquant.");
+        return false;
+    }
+
+    $config = require $config_path;
+    if (empty($config['smtp_password']) || empty($config['smtp_username'])) {
+        error_log("Configuration SMTP incomplète dans config/mail.php (mot de passe vide).");
+        return false;
+    }
+
+    require_once $autoload;
+
+    try {
+        $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+        $mail->isSMTP();
+        $mail->Host       = $config['smtp_host'] ?? 'smtp.gmail.com';
+        $mail->SMTPAuth   = true;
+        $mail->Username   = $config['smtp_username'];
+        $mail->Password   = $config['smtp_password'];
+        $mail->SMTPSecure = ($config['smtp_secure'] ?? 'tls') === 'ssl'
+            ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
+            : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = (int)($config['smtp_port'] ?? 587);
+        $mail->CharSet    = 'UTF-8';
+
+        $mail->setFrom($config['from_email'] ?? $config['smtp_username'], $config['from_name'] ?? 'Boutique de Quartier');
+        $mail->addAddress($destinataire);
+
+        $mail->isHTML(true);
+        $mail->Subject = $sujet;
+        $mail->Body    = $corps_html;
+        $mail->AltBody = strip_tags($corps_html);
+
+        $mail->send();
+        return true;
+    } catch (\Throwable $e) {
+        error_log("Erreur PHPMailer : " . $e->getMessage());
+        return false;
+    }
+}

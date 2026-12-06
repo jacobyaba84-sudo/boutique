@@ -28,11 +28,13 @@ if (!empty($_SESSION['user_id'])) {
 $erreurs = [];
 $nom = '';
 $login = '';
+$email = '';
 
 // 2. Traitement du formulaire en POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom                  = trim($_POST['nom'] ?? '');
     $login                = trim($_POST['login'] ?? '');
+    $email                = trim($_POST['email'] ?? '');
     $mot_de_passe         = $_POST['mot_de_passe'] ?? '';
     $mot_de_passe_confirm = $_POST['mot_de_passe_confirm'] ?? '';
 
@@ -54,6 +56,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // Validation de l'e-mail (facultatif, mais doit être valide et unique s'il est saisi)
+    if ($email !== '') {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $erreurs[] = "L'adresse e-mail saisie n'est pas valide.";
+        } else {
+            $stmt_email = $pdo->prepare("SELECT id FROM utilisateurs WHERE email = :email LIMIT 1");
+            $stmt_email->execute([':email' => $email]);
+            if ($stmt_email->fetch()) {
+                $erreurs[] = "Cette adresse e-mail est déjà associée à un autre compte.";
+            }
+        }
+    }
+
     // Validation du mot de passe (au moins 8 caractères)
     if (strlen($mot_de_passe) < 8) {
         $erreurs[] = "Le mot de passe doit comporter au moins 8 caractères.";
@@ -71,12 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $role_defaut = 'vendeur'; // Rôle sécurisé attribué par défaut
 
         try {
-            $sql_ins = "INSERT INTO utilisateurs (nom, login, mot_de_passe, role, actif) 
-                        VALUES (:nom, :login, :mot_de_passe, :role, 1)";
+            $sql_ins = "INSERT INTO utilisateurs (nom, login, email, mot_de_passe, role, actif) 
+                        VALUES (:nom, :login, :email, :mot_de_passe, :role, 1)";
             $stmt_ins = $pdo->prepare($sql_ins);
             $stmt_ins->execute([
                 ':nom'          => $nom,
                 ':login'        => $login,
+                ':email'        => ($email !== '' ? $email : null),
                 ':mot_de_passe' => $hash,
                 ':role'         => $role_defaut
             ]);
@@ -113,7 +129,8 @@ $titre_page = "Créer un compte - Boutique de Quartier";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($titre_page) ?></title>
-    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/style.css">
+    <?php $css_version = @filemtime(__DIR__ . '/assets/css/style.css') ?: time(); ?>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/style.css?v=<?= $css_version ?>">
     <style>
         .page-inscription {
             display: flex;
@@ -161,6 +178,14 @@ $titre_page = "Créer un compte - Boutique de Quartier";
                            value="<?= htmlspecialchars($login) ?>" 
                            placeholder="Ex: jean_marc26">
                     <small style="color: var(--couleur-texte-secondaire);">Doit être unique (au moins 3 caractères).</small>
+                </div>
+
+                <div class="groupe-formulaire">
+                    <label for="email">Adresse e-mail (recommandée) :</label>
+                    <input type="text" id="email" name="email" 
+                           value="<?= htmlspecialchars($email) ?>" 
+                           placeholder="Ex: jean@gmail.com">
+                    <small style="color: var(--couleur-texte-secondaire);">Utile pour « Mot de passe oublié » et la 2FA.</small>
                 </div>
 
                 <div class="groupe-formulaire">

@@ -49,8 +49,9 @@ if (isset($pdo)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($titre_page ?? 'Gestion de Boutique') ?></title>
-    <!-- Feuille de styles principale du projet -->
-    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/style.css">
+    <!-- Feuille de styles principale du projet (avec versionning pour éviter le cache navigateur) -->
+    <?php $css_version = @filemtime(__DIR__ . '/../assets/css/style.css') ?: time(); ?>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/style.css?v=<?= $css_version ?>">
     <!-- Chart.js pour les tableaux de bord et visualisations interactives -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -105,8 +106,12 @@ if (isset($pdo)) {
                 <!-- GROUPE : GÉNÉRAL -->
                 <div class="sidebar-groupe">
                     <span class="sidebar-groupe-titre">Général</span>
-                    <a href="<?= BASE_URL ?>index.php" class="sidebar-lien <?= strpos($page_courante, 'index.php') !== false ? 'actif' : '' ?>">
+                    <?php $est_accueil = (basename($page_courante) === 'index.php' && strpos($page_courante, '/produits/') === false && strpos($page_courante, '/stock/') === false && strpos($page_courante, '/utilisateurs/') === false && strpos($page_courante, '/ventes/') === false); ?>
+                    <a href="<?= BASE_URL ?>index.php" class="sidebar-lien <?= $est_accueil ? 'actif' : '' ?>">
                         <span class="sidebar-icone">📊</span> Dashboard
+                    </a>
+                    <a href="<?= BASE_URL ?>profil.php" class="sidebar-lien <?= strpos($page_courante, 'profil.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">🔐</span> Mon profil &amp; 2FA
                     </a>
                 </div>
 

@@ -27,23 +27,27 @@ $conditions = ["v.supprime = 0"];
 $parametres = [];
 
 if ($recherche !== '') {
-    // Si la recherche commence par un # ou est numérique, recherche par numéro de ticket
+    // Chaque marqueur nommé doit être unique car PDO::ATTR_EMULATE_PREPARES est à false
+    $motif_like = '%' . $recherche . '%';
+    $parametres[':recherche_vendeur'] = $motif_like;
+    $parametres[':recherche_article'] = $motif_like;
+    $parametres[':recherche_date']    = $motif_like;
+
+    // Si la recherche commence par un # ou est numérique, on inclut la recherche par numéro de ticket
     $recherche_id = ltrim($recherche, '#0');
     if ($recherche_id !== '' && ctype_digit($recherche_id)) {
-        $conditions[] = "(v.id = :recherche_id OR u.nom LIKE :recherche_txt OR EXISTS (
+        $conditions[] = "(v.id = :recherche_id OR u.nom LIKE :recherche_vendeur OR DATE_FORMAT(v.date_vente, '%d/%m/%Y') LIKE :recherche_date OR EXISTS (
             SELECT 1 FROM lignes_vente lv 
             JOIN produits pr ON pr.id = lv.produit_id 
-            WHERE lv.vente_id = v.id AND pr.nom LIKE :recherche_txt
+            WHERE lv.vente_id = v.id AND pr.nom LIKE :recherche_article
         ))";
-        $parametres[':recherche_id']  = (int)$recherche_id;
-        $parametres[':recherche_txt'] = '%' . $recherche . '%';
+        $parametres[':recherche_id'] = (int)$recherche_id;
     } else {
-        $conditions[] = "(u.nom LIKE :recherche_txt OR EXISTS (
+        $conditions[] = "(u.nom LIKE :recherche_vendeur OR DATE_FORMAT(v.date_vente, '%d/%m/%Y') LIKE :recherche_date OR EXISTS (
             SELECT 1 FROM lignes_vente lv 
             JOIN produits pr ON pr.id = lv.produit_id 
-            WHERE lv.vente_id = v.id AND pr.nom LIKE :recherche_txt
+            WHERE lv.vente_id = v.id AND pr.nom LIKE :recherche_article
         ))";
-        $parametres[':recherche_txt'] = '%' . $recherche . '%';
     }
 }
 
