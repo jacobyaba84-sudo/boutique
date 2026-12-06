@@ -24,7 +24,7 @@ $titre_page = "Alertes de réapprovisionnement - Boutique";
 // Exemple : stock 2 et seuil 10 donne -8 (très critique), stock 6 et seuil 10 donne -4.
 $sql = "SELECT id, nom, categorie, prix_vente, stock, seuil, (seuil - stock + 1) AS manque, (stock - seuil) AS diff 
         FROM produits 
-        WHERE actif = 1 AND stock <= seuil 
+        WHERE actif = 1 AND supprime = 0 AND stock <= seuil 
         ORDER BY (stock - seuil) ASC, nom ASC";
 $stmt = $pdo->prepare($sql);
 $stmt->execute();

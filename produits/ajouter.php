@@ -99,6 +99,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Tout s'est bien passé : on valide définitivement en base
             $pdo->commit();
 
+            // Journalisation de la création dans journal_actions
+            enregistrer_action($pdo, 'creation_produit', "Création du produit « " . $nom . " » (ID: " . $nouveau_produit_id . ", Prix: " . formater_fcfa($prix_vente_val) . ", Stock initial: " . $stock_val . ")");
+
             // RÈGLE 5 : Redirection après POST avec message explicite
             header("Location: " . BASE_URL . "produits/liste.php?msg=" . urlencode("Le produit '$nom' a été créé avec succès."));
             exit;

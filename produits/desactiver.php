@@ -29,10 +29,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $id = (int) ($_POST['id'] ?? 0);
 
 if ($id > 0) {
+    // Récupération préalable du nom pour l'audit
+    $stmt_p = $pdo->prepare("SELECT nom FROM produits WHERE id = :id");
+    $stmt_p->execute([':id' => $id]);
+    $p_nom = $stmt_p->fetchColumn() ?: ('ID ' . $id);
+
     // RÈGLE 2 : Requête préparée pour désactiver le produit
     $sql = "UPDATE produits SET actif = 0 WHERE id = :id";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([':id' => $id]);
+
+    // Audit dans journal_actions
+    enregistrer_action($pdo, 'desactivation_produit', "Désactivation du produit « " . $p_nom . " » (actif = 0)");
 
     $message = "Le produit a été désactivé du catalogue avec succès.";
 } else {

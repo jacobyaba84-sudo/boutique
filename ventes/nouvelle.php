@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $erreurs[] = "Veuillez sélectionner un produit et indiquer une quantité valide (au moins 1).";
         } else {
             // RÈGLE 2 : Requête préparée pour vérifier l'existence, le prix et le stock réel
-            $sql_p = "SELECT id, nom, prix_vente, stock, actif FROM produits WHERE id = :id AND actif = 1";
+            $sql_p = "SELECT id, nom, prix_vente, stock, actif FROM produits WHERE id = :id AND actif = 1 AND supprime = 0";
             $stmt_p = $pdo->prepare($sql_p);
             $stmt_p->execute([':id' => $produit_id]);
             $produit = $stmt_p->fetch();
@@ -119,8 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Récupération de tous les produits actifs avec stock > 0 pour le sélecteur
-$sql_produits_dispos = "SELECT id, nom, prix_vente, stock FROM produits WHERE actif = 1 AND stock > 0 ORDER BY nom ASC";
+// Récupération de tous les produits actifs et non supprimés avec stock > 0 pour le sélecteur
+$sql_produits_dispos = "SELECT id, nom, prix_vente, stock FROM produits WHERE actif = 1 AND supprime = 0 AND stock > 0 ORDER BY nom ASC";
 $stmt_prods = $pdo->prepare($sql_produits_dispos);
 $stmt_prods->execute();
 $produits_disponibles = $stmt_prods->fetchAll();

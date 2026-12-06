@@ -82,6 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':role'         => $role
             ]);
 
+            // Audit dans journal_actions
+            $nouvel_user_id = (int)$pdo->lastInsertId();
+            enregistrer_action($pdo, 'creation_utilisateur', "Création du compte « " . $nom . " » (Login: " . $login . ", Rôle: " . $role . ", ID: " . $nouvel_user_id . ")");
+
             // RÈGLE 5 : Message flash et redirection après POST (Pattern PRG)
             $_SESSION['message_succes'] = "L'utilisateur '$nom' a été créé avec succès.";
             header("Location: " . BASE_URL . "utilisateurs/liste.php");

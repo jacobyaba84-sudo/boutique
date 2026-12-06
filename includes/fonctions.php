@@ -87,3 +87,57 @@ function calculer_remise(PDO $pdo, int $sous_total): int {
     // En dessous du seuil : pas de remise
     return 0;
 }
+
+/**
+ * Enregistre un événement dans la table `journal_actions` pour la sécurité et la traçabilité.
+ * 
+ * RÈGLE D'AUDIT :
+ * Chaque opération sensible (connexion, vente, entrée/sortie de stock, suppression/restauration)
+ * doit laisser une trace avec l'auteur, l'adresse IP, le navigateur et la date précise.
+ * 
+ * @param PDO $pdo L'instance de connexion PDO.
+ * @param string $action Nom court décrivant l'action (ex: 'connexion', 'vente', 'sortie_stock_manuelle').
+ * @param string|null $details Précisions textuelles utiles pour comprendre l'événement.
+ * @param int|null $utilisateur_id ID de l'utilisateur (automatiquement extrait de la session si omis).
+ * @param string|null $nom_utilisateur Nom de l'utilisateur (automatiquement extrait de la session si omis).
+ * @param string|null $role Rôle de l'utilisateur (automatiquement extrait de la session si omis).
+ */
+function enregistrer_action(
+    PDO $pdo, 
+    string $action, 
+    ?string $details = null, 
+    ?int $utilisateur_id = null, 
+    ?string $nom_utilisateur = null, 
+    ?string $role = null
+): void {
+    try {
+        if ($utilisateur_id === null && isset($_SESSION['user_id'])) {
+            $utilisateur_id = (int)$_SESSION['user_id'];
+        }
+        if ($nom_utilisateur === null) {
+            $nom_utilisateur = $_SESSION['nom'] ?? $_SESSION['utilisateur_nom'] ?? 'Système/Visiteur';
+        }
+        if ($role === null) {
+            $role = $_SESSION['role'] ?? $_SESSION['utilisateur_role'] ?? 'inconnu';
+        }
+
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $user_agent = substr($_SERVER['HTTP_USER_AGENT'] ?? 'Inconnu', 0, 255);
+
+        $sql = "INSERT INTO journal_actions (utilisateur_id, nom_utilisateur, role, action, details, ip_adresse, user_agent, created_at)
+                VALUES (:utilisateur_id, :nom_utilisateur, :role, :action, :details, :ip, :user_agent, NOW())";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([
+            ':utilisateur_id' => $utilisateur_id,
+            ':nom_utilisateur' => $nom_utilisateur,
+            ':role'            => $role,
+            ':action'          => $action,
+            ':details'         => $details,
+            ':ip'              => $ip,
+            ':user_agent'      => $user_agent,
+        ]);
+    } catch (PDOException $e) {
+        // En cas d'erreur de journalisation, on consigne dans les logs PHP sans bloquer l'action utilisateur
+        error_log("Erreur enregistrement journal_actions : " . $e->getMessage());
+    }
+}

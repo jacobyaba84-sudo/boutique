@@ -72,6 +72,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['utilisateur_nom']  = $utilisateur['nom'];
             $_SESSION['utilisateur_role'] = $utilisateur['role'];
 
+            // Traçabilité dans le journal des actions
+            enregistrer_action($pdo, 'connexion', 'Connexion réussie au système', (int)$utilisateur['id'], $utilisateur['nom'], $utilisateur['role']);
+
             // RÈGLE 5 : Redirection après POST (pattern Post-Redirect-Get)
             header("Location: " . BASE_URL . "index.php");
             exit;
@@ -83,6 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              * sur la boutique (énumération d'utilisateurs). Le message unique ne donne aucun indice.
              */
             $erreur = "Identifiant ou mot de passe incorrect.";
+
+            // Traçabilité de la tentative infructueuse
+            enregistrer_action($pdo, 'connexion_echec', 'Tentative échouée pour le compte « ' . $login . ' »', null, $login, 'visiteur');
         }
     }
 }
@@ -145,10 +151,11 @@ $titre_page = "Connexion - Gestion de Boutique";
                 </button>
             </form>
 
-            <div style="margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--bordure); font-size: 0.85rem; color: var(--couleur-texte-secondaire);">
-                <strong>Comptes de test (L2) :</strong><br>
-                • Gérant : <code>gerant</code> / <code>Gerant@2026</code><br>
-                • Vendeur : <code>vendeur1</code> / <code>Vendeur@2026</code>
+            <div style="text-align: center; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--bordure); font-size: 0.95rem;">
+                Pas encore de compte ? 
+                <a href="<?= BASE_URL ?>inscription.php" style="color: var(--couleur-primaire); font-weight: bold; text-decoration: none;">
+                    Créer un compte
+                </a>
             </div>
         </div>
     </div>

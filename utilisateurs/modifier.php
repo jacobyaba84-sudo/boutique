@@ -115,6 +115,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['utilisateur_nom'] = $nom;
         }
 
+        // Audit dans journal_actions
+        $mdp_info = ($nouveau_mdp !== '') ? ' (mot de passe réinitialisé)' : '';
+        enregistrer_action($pdo, 'modification_utilisateur', "Mise à jour du compte « " . $nom . " » (Login: " . $utilisateur['login'] . ", Rôle: " . $role . ", Actif: " . $actif . ")" . $mdp_info);
+
         // RÈGLE 5 : Message flash et redirection après modification
         $_SESSION['message_succes'] = "L'utilisateur '$nom' a été mis à jour avec succès.";
         header("Location: " . BASE_URL . "utilisateurs/liste.php");

@@ -56,9 +56,12 @@ require_once __DIR__ . '/../includes/header.php';
     
     <!-- Zone de boutons d'action (masquée à l'impression) -->
     <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;" class="zone-actions-recu">
-        <button onclick="window.print();" class="btn btn-primaire" style="flex: 1;">
-            🖨️ Imprimer le reçu
+        <button onclick="window.print();" class="btn btn-secondaire" style="flex: 1;">
+            🖨️ Imprimer ticket
         </button>
+        <a href="<?= BASE_URL ?>ventes/recu_pdf.php?id=<?= $vente_id ?>" class="btn btn-primaire" style="flex: 1;">
+            📥 Télécharger PDF
+        </a>
         <a href="<?= BASE_URL ?>ventes/nouvelle.php" class="btn btn-succes" style="flex: 1;">
             🛒 Nouvelle vente
         </a>

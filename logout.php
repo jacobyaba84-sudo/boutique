@@ -15,8 +15,14 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// 2. Chargement de la configuration pour la constante BASE_URL
+// 2. Chargement de la configuration pour la constante BASE_URL et des fonctions
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/fonctions.php';
+
+// Enregistrement de la déconnexion dans le journal d'actions
+if (!empty($_SESSION['user_id'])) {
+    enregistrer_action($pdo, 'deconnexion', 'Déconnexion manuelle de la session');
+}
 
 // 3. Vidage du tableau $_SESSION
 $_SESSION = [];

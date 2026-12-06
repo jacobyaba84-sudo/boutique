@@ -21,19 +21,19 @@ $titre_page = "Catalogue des produits - Boutique";
 // 1. GESTION DU FILTRE DE RECHERCHE PAR NOM (GET)
 $recherche = trim($_GET['recherche'] ?? '');
 
-// RÈGLE 2 : Requêtes préparées pour sécuriser la recherche
+// RÈGLE 2 : Requêtes préparées pour sécuriser la recherche (exclut les produits supprimés logiquement)
 if ($recherche !== '') {
     // Recherche partielle avec LIKE (ex: %riz%)
     $sql = "SELECT id, nom, categorie, prix_achat, prix_vente, stock, seuil, actif 
             FROM produits 
-            WHERE actif = 1 AND nom LIKE :recherche 
+            WHERE actif = 1 AND supprime = 0 AND nom LIKE :recherche 
             ORDER BY nom ASC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([':recherche' => '%' . $recherche . '%']);
 } else {
     $sql = "SELECT id, nom, categorie, prix_achat, prix_vente, stock, seuil, actif 
             FROM produits 
-            WHERE actif = 1 
+            WHERE actif = 1 AND supprime = 0 
             ORDER BY categorie ASC, nom ASC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute();
@@ -113,13 +113,21 @@ require_once __DIR__ . '/../includes/header.php';
                                     ✏️ Modifier
                                 </a>
 
-                                <!-- RÈGLE RG8 & RÈGLE 6 : Seul le gérant peut désactiver un produit, en POST uniquement avec confirmation -->
+                                <!-- RÈGLE RG8 & RÈGLE 6 : Seul le gérant peut désactiver ou supprimer un produit, en POST uniquement avec confirmation -->
                                 <?php if ($est_gerant): ?>
-                                    <form action="<?= BASE_URL ?>produits/desactiver.php" method="POST" style="display: inline-block; margin-left: 6px;"
-                                          onsubmit="return confirm('Désactiver ce produit du catalogue ? Il ne sera pas supprimé de l\'historique des ventes.');">
+                                    <form action="<?= BASE_URL ?>produits/desactiver.php" method="POST" style="display: inline-block; margin-left: 4px;"
+                                          onsubmit="return confirm('Désactiver ce produit du catalogue ?');">
                                         <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
-                                        <button type="submit" class="btn btn-sm btn-danger">
-                                            🗑️ Désactiver
+                                        <button type="submit" class="btn btn-sm btn-secondaire" title="Désactiver (actif = 0)">
+                                            ○ Désactiver
+                                        </button>
+                                    </form>
+
+                                    <form action="<?= BASE_URL ?>produits/supprimer.php" method="POST" style="display: inline-block; margin-left: 4px;"
+                                          onsubmit="return confirm('Mettre ce produit dans la corbeille ? Il pourra être restauré plus tard.');">
+                                        <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
+                                        <button type="submit" class="btn btn-sm btn-danger" title="Mettre à la corbeille">
+                                            🗑️ Supprimer
                                         </button>
                                     </form>
                                 <?php endif; ?>

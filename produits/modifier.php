@@ -19,10 +19,10 @@ require_once __DIR__ . '/../includes/fonctions.php';
 
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 
-// RÈGLE 2 : Requête préparée pour charger le produit
-$sql = "SELECT id, nom, categorie, prix_achat, prix_vente, stock, seuil, actif 
+// RÈGLE 2 : Requête préparée pour charger le produit (non supprimé)
+$sql = "SELECT id, nom, categorie, prix_achat, prix_vente, stock, seuil, actif, supprime 
         FROM produits 
-        WHERE id = :id 
+        WHERE id = :id AND supprime = 0 
         LIMIT 1";
 $stmt = $pdo->prepare($sql);
 $stmt->execute([':id' => $id]);
@@ -89,6 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':seuil'      => $seuil_val,
                 ':id'         => $id
             ]);
+
+            // Audit dans journal_actions
+            enregistrer_action($pdo, 'modification_produit', "Mise à jour du produit « " . $nom . " » (ID: " . $id . ", Prix: " . formater_fcfa($prix_vente_final) . ", Seuil: " . $seuil_val . ")");
 
             // RÈGLE 5 : Redirection après POST
             header("Location: " . BASE_URL . "produits/liste.php?msg=" . urlencode("Le produit '$nom' a été mis à jour avec succès."));

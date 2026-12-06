@@ -11,12 +11,12 @@ require_once __DIR__ . '/../includes/fonctions.php';
 
 $titre_page = "Gestion du stock - Boutique";
 
-// Statistiques générales du stock
+// Statistiques générales du stock (excluant les produits supprimés)
 $sql_stats = "SELECT 
     COUNT(*) AS total_produits,
     SUM(CASE WHEN stock <= seuil THEN 1 ELSE 0 END) AS nb_alertes,
     SUM(stock) AS stock_total_unites
-FROM produits WHERE actif = 1";
+FROM produits WHERE actif = 1 AND supprime = 0";
 $stats = $pdo->query($sql_stats)->fetch();
 
 require_once __DIR__ . '/../includes/header.php';
@@ -51,6 +51,9 @@ require_once __DIR__ . '/../includes/header.php';
         </a>
         <a href="<?= BASE_URL ?>stock/entree.php" class="btn btn-succes">
             📥 Faire un réapprovisionnement
+        </a>
+        <a href="<?= BASE_URL ?>stock/sortie.php" class="btn btn-danger">
+            📤 Sortie manuelle (casse, péremption...)
         </a>
         <a href="<?= BASE_URL ?>stock/mouvements.php" class="btn btn-secondaire">
             📜 Consulter le journal des mouvements (RG9)

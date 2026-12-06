@@ -60,13 +60,13 @@ try {
         }
 
         // On recharge les données fraîches du produit depuis MySQL
-        $sql_verif = "SELECT id, nom, prix_vente, stock, actif FROM produits WHERE id = :id FOR UPDATE";
+        $sql_verif = "SELECT id, nom, prix_vente, stock, actif, supprime FROM produits WHERE id = :id FOR UPDATE";
         $stmt_verif = $pdo->prepare($sql_verif);
         $stmt_verif->execute([':id' => $produit_id]);
         $prod_db = $stmt_verif->fetch();
 
-        if (!$prod_db || (int)$prod_db['actif'] !== 1) {
-            throw new Exception("Le produit « " . $item['nom'] . " » n'est plus disponible dans le catalogue.");
+        if (!$prod_db || (int)$prod_db['actif'] !== 1 || (int)$prod_db['supprime'] === 1) {
+            throw new Exception("Le produit « " . $item['nom'] . " » n'est plus disponible dans le catalogue ou a été supprimé.");
         }
 
         // RÈGLE DE GESTION RG3 : Vente refusée si une quantité dépasse le stock disponible
@@ -145,6 +145,11 @@ try {
 
     // VALIDATION DÉFINITIVE DE TOUTES LES ACTIONS
     $pdo->commit();
+
+    // Journalisation de la vente dans le journal d'actions
+    $nb_articles_total = count($lignes_a_traiter);
+    $details_vente = "Vente n°#" . $nouvelle_vente_id . " d'un montant de " . formater_fcfa($total_a_payer) . " (" . $nb_articles_total . " article(s), mode: " . $mode_paiement . ", remise: " . formater_fcfa($remise_officielle) . ")";
+    enregistrer_action($pdo, 'vente', $details_vente);
 
     // Vidage du panier de session maintenant que la vente est confirmée en base
     $_SESSION['panier'] = [];

@@ -45,8 +45,16 @@ $stmt->execute([
     ':id'    => $id
 ]);
 
-// RÈGLE 5 : Message flash et redirection
+// Récupération du login pour l'audit
+$stmt_u = $pdo->prepare("SELECT nom, login FROM utilisateurs WHERE id = :id");
+$stmt_u->execute([':id' => $id]);
+$u_info = $stmt_u->fetch();
+$u_nom = $u_info ? $u_info['nom'] . ' (' . $u_info['login'] . ')' : ('ID ' . $id);
+
 $libelle = ($statut_final === 1) ? "réactivé" : "désactivé";
+enregistrer_action($pdo, 'statut_utilisateur', "Compte « " . $u_nom . " » " . $libelle);
+
+// RÈGLE 5 : Message flash et redirection
 $_SESSION['message_succes'] = "Le compte utilisateur a été $libelle avec succès.";
 header("Location: " . BASE_URL . "utilisateurs/liste.php");
 exit;

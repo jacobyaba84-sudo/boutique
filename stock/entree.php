@@ -19,8 +19,8 @@ require_once __DIR__ . '/../includes/fonctions.php';
 $produit_id_selectionne = (int) ($_GET['produit_id'] ?? $_POST['produit_id'] ?? 0);
 $erreurs = [];
 
-// Récupération de la liste de tous les produits actifs pour la liste déroulante
-$sql_produits = "SELECT id, nom, stock, seuil FROM produits WHERE actif = 1 ORDER BY nom ASC";
+// Récupération de la liste de tous les produits actifs et non supprimés pour la liste déroulante
+$sql_produits = "SELECT id, nom, stock, seuil FROM produits WHERE actif = 1 AND supprime = 0 ORDER BY nom ASC";
 $stmt_produits = $pdo->prepare($sql_produits);
 $stmt_produits->execute();
 $produits_actifs = $stmt_produits->fetchAll();
@@ -73,6 +73,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $info = $stmt_info->fetch();
 
             $pdo->commit();
+
+            // Traçabilité dans le journal des actions
+            $details_entree = "Entrée de " . $quantite . " unité(s) pour « " . $info['nom'] . " » (ID: " . $produit_id . ") - Nouveau stock: " . $info['stock'] . " - Motif: " . $motif;
+            enregistrer_action($pdo, 'entree_stock', $details_entree);
 
             // RÈGLE 5 : Message flash et redirection
             $_SESSION['message_succes'] = "Stock mis à jour pour « " . $info['nom'] . " » : +" . $quantite . " unité(s) ajoutée(s). Nouveau stock = " . $info['stock'] . " unité(s).";

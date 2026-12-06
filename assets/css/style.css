@@ -392,3 +392,296 @@ textarea:focus {
 .ligne-alerte:hover {
     background-color: #fee2e2 !important;
 }
+
+
+/* ====================================================================
+   10. DISPOSITION DE L'APPLICATION AVEC BARRE LATÉRALE (SIDEBAR)
+   ==================================================================== */
+.corps-avec-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: var(--couleur-fond);
+}
+
+.app-disposition {
+    display: flex;
+    flex: 1;
+    width: 100%;
+}
+
+/* TOPBAR MOBILE (VISIBLE UNIQUEMENT SUR MOBILE) */
+.topbar-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 16px;
+    background-color: #0f172a;
+    color: #ffffff;
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.logo-mobile {
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 1.15rem;
+}
+
+.btn-burger {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 26px;
+    height: 18px;
+    padding: 0;
+}
+
+.btn-burger span {
+    display: block;
+    height: 2px;
+    width: 100%;
+    background-color: #ffffff;
+    border-radius: 2px;
+}
+
+.badge-alerte-mobile {
+    background-color: var(--couleur-alerte);
+    color: #ffffff;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+/* SIDEBAR LATÉRALE */
+.barre-laterale {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 260px;
+    background-color: #0f172a; /* Bleu nuit élégant et sobre */
+    color: #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    z-index: 1000;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease-in-out;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+    overflow-y: auto;
+}
+
+.barre-laterale.ouvert {
+    transform: translateX(0);
+}
+
+.sidebar-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(2px);
+    z-index: 999;
+    display: none;
+}
+
+.sidebar-overlay.visible {
+    display: block;
+}
+
+.sidebar-en-tete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-logo {
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 1.15rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-fermer-sidebar {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.8rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.btn-fermer-sidebar:hover {
+    color: #ffffff;
+}
+
+/* PROFIL DANS LA SIDEBAR */
+.sidebar-profil {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-avatar {
+    width: 36px;
+    height: 36px;
+    background: #1e293b;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.sidebar-infos-utilisateur {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.sidebar-nom-utilisateur {
+    color: #ffffff;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.badge-role-sidebar {
+    font-size: 0.72rem;
+    font-weight: 600;
+    margin-top: 2px;
+    display: inline-block;
+}
+
+.role-gerant {
+    color: #fbbf24;
+}
+
+.role-vendeur {
+    color: #93c5fd;
+}
+
+/* NAVIGATION DANS LA SIDEBAR */
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 12px 0 20px 0;
+}
+
+.sidebar-groupe {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 12px;
+}
+
+.sidebar-groupe-titre {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    padding: 6px 18px 4px 18px;
+    font-weight: 700;
+}
+
+.sidebar-lien {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    color: #94a3b8;
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 500;
+    transition: all 0.15s ease;
+    border-left: 3px solid transparent;
+}
+
+.sidebar-lien:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-lien.actif {
+    color: #ffffff;
+    background: #1e293b;
+    border-left-color: var(--couleur-primaire);
+    font-weight: 600;
+}
+
+.sidebar-icone {
+    font-size: 1.05rem;
+    width: 22px;
+    text-align: center;
+}
+
+.badge-alerte-nav {
+    margin-left: auto;
+    background-color: var(--couleur-alerte);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 9999px;
+}
+
+.sidebar-lien-logout {
+    color: #f87171 !important;
+}
+
+.sidebar-lien-logout:hover {
+    background: rgba(239, 68, 68, 0.15) !important;
+    color: #ffffff !important;
+}
+
+/* CONTENEUR DU CORPS DE L'APPLICATION */
+.conteneur-corps-app {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    width: 100%;
+}
+
+/* ====================================================================
+   ADAPTATION ÉCRAN GRAND (ORDINATEUR : DESKTOP >= 992px)
+   ==================================================================== */
+@media (min-width: 992px) {
+    .topbar-mobile {
+        display: none; /* Pas de barre mobile sur ordinateur */
+    }
+
+    .btn-fermer-sidebar {
+        display: none; /* Pas de bouton de fermeture sur desktop */
+    }
+
+    .barre-laterale {
+        transform: translateX(0); /* Toujours visible */
+        box-shadow: 1px 0 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .conteneur-corps-app {
+        margin-left: 260px; /* Laisse la place pour la sidebar fixe */
+        width: calc(100% - 260px);
+    }
+}

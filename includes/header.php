@@ -2,9 +2,13 @@
 /**
  * ====================================================================
  * FICHIER : includes/header.php
- * RÔLE : En-tête HTML commun à toutes les pages de l'application
- *        (DOCTYPE, balises meta, feuille de style CSS, barre de navigation).
+ * RÔLE : En-tête HTML commun avec barre de navigation latérale (Sidebar) responsive.
  * ====================================================================
+ * Pourquoi une navigation latérale regroupée ?
+ * Dans une application de caisse et de gestion commerciale, une barre latérale
+ * permet d'accéder instantanément à tous les modules sans encombrer la vue.
+ * Sur ordinateur, elle reste fixe pour un confort maximal au comptoir.
+ * Sur smartphone ou tablette, elle se replie élégamment derrière un bouton menu.
  */
 
 // Démarrage de la session si elle n'est pas encore active
@@ -23,11 +27,14 @@ $utilisateur_role = $_SESSION['role'] ?? $_SESSION['utilisateur_role'] ?? null;
 $est_connecte = !empty($_SESSION['user_id']);
 $est_gerant = ($utilisateur_role === 'gerant');
 
-// Calcul du nombre de produits actifs en alerte de stock (RG4) pour le badge du menu
+// Détection de la page courante pour surligner le menu actif
+$page_courante = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+
+// Calcul du nombre de produits actifs en alerte de stock (RG4) pour le badge du menu (excluant supprimés)
 $nb_produits_alerte = 0;
 if (isset($pdo)) {
     try {
-        $sql_badge = "SELECT COUNT(*) AS nb FROM produits WHERE actif = 1 AND stock <= seuil";
+        $sql_badge = "SELECT COUNT(*) AS nb FROM produits WHERE actif = 1 AND supprime = 0 AND stock <= seuil";
         $stmt_badge = $pdo->prepare($sql_badge);
         $stmt_badge->execute();
         $nb_produits_alerte = (int) $stmt_badge->fetch()['nb'];
@@ -44,76 +51,159 @@ if (isset($pdo)) {
     <title><?= htmlspecialchars($titre_page ?? 'Gestion de Boutique') ?></title>
     <!-- Feuille de styles principale du projet -->
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/style.css">
+    <!-- Chart.js pour les tableaux de bord et visualisations interactives -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body>
-    <header class="entete-principale">
-        <div class="conteneur navigation-conteneur">
-            <div class="logo">
-                <a href="<?= BASE_URL ?>index.php">🏪 <strong>Boutique</strong></a>
-            </div>
+<body class="corps-avec-sidebar">
 
-            <!-- Barre de navigation -->
-            <nav class="barre-nav">
-                <ul class="menu-navigation">
-                    <li><a href="<?= BASE_URL ?>index.php">Accueil</a></li>
-                    <li><a href="<?= BASE_URL ?>ventes/nouvelle.php">Nouvelle vente</a></li>
-                    <li><a href="<?= BASE_URL ?>ventes/historique.php">Historique</a></li>
-                    <li><a href="<?= BASE_URL ?>produits/liste.php">Produits</a></li>
-                    <li><a href="<?= BASE_URL ?>stock/index.php">Stock</a></li>
-                    <li>
-                        <a href="<?= BASE_URL ?>stock/alertes.php">
-                            Alertes
-                            <?php if ($nb_produits_alerte > 0): ?>
-                                <span class="badge-alerte"><?= $nb_produits_alerte ?></span>
-                            <?php endif; ?>
-                        </a>
-                    </li>
-
-                    <!-- RÈGLE RG8 : Le menu Utilisateurs est réservé exclusivement au gérant -->
-                    <?php if ($est_gerant): ?>
-                        <li><a href="<?= BASE_URL ?>utilisateurs/liste.php" class="lien-gerant">Utilisateurs</a></li>
-                    <?php endif; ?>
-                </ul>
-            </nav>
-
-            <!-- Zone utilisateur connecté / Déconnexion -->
-            <div class="zone-utilisateur">
-                <?php if ($est_connecte): ?>
-                    <span class="badge-utilisateur">
-                        👤 <?= htmlspecialchars($utilisateur_nom ?? '') ?> 
-                        <small>(<?= htmlspecialchars($utilisateur_role ?? '') ?>)</small>
-                    </span>
-                    <a href="<?= BASE_URL ?>logout.php" class="btn btn-sm btn-deconnexion">Déconnexion</a>
-                <?php else: ?>
-                    <a href="<?= BASE_URL ?>login.php" class="btn btn-sm btn-primaire">Connexion</a>
-                <?php endif; ?>
-            </div>
-        </div>
+    <!-- BARRE SUPÉRIEURE POUR ÉCRANS MOBILES -->
+    <header class="topbar-mobile">
+        <button id="btn-toggle-sidebar" class="btn-burger" aria-label="Ouvrir le menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <a href="<?= BASE_URL ?>index.php" class="logo-mobile">🏪 <strong>Boutique</strong></a>
+        <?php if ($nb_produits_alerte > 0): ?>
+            <a href="<?= BASE_URL ?>stock/alertes.php" class="badge-alerte-mobile" title="Produits en alerte">
+                ⚠️ <?= $nb_produits_alerte ?>
+            </a>
+        <?php endif; ?>
     </header>
 
-    <!-- Début du contenu principal de la page -->
-    <main class="conteneur principal">
+    <!-- VOILE D'ARRIÈRE-PLAN POUR MOBILE -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <!-- STRUCTURE GLOBALE DE L'APPLICATION -->
+    <div class="app-disposition">
         
-        <?php
-        // Affichage automatique des messages flash de succès ou d'erreur s'ils existent en session
-        if (!empty($_SESSION['message_succes'])): ?>
-            <div class="succes">
-                <?= htmlspecialchars($_SESSION['message_succes']) ?>
+        <!-- SIDEBAR DE NAVIGATION LATÉRALE -->
+        <aside class="barre-laterale" id="barre-laterale">
+            <div class="sidebar-en-tete">
+                <a href="<?= BASE_URL ?>index.php" class="sidebar-logo">
+                    🏪 <span>Boutique de Quartier</span>
+                </a>
+                <button id="btn-fermer-sidebar" class="btn-fermer-sidebar" aria-label="Fermer le menu">&times;</button>
             </div>
-            <?php unset($_SESSION['message_succes']); ?>
-        <?php endif; ?>
 
-        <?php if (!empty($_SESSION['message_erreur'])): ?>
-            <div class="alerte">
-                <?= htmlspecialchars($_SESSION['message_erreur']) ?>
-            </div>
-            <?php unset($_SESSION['message_erreur']); ?>
-        <?php endif; ?>
+            <!-- PROFIL UTILISATEUR CONNECTÉ -->
+            <?php if ($est_connecte): ?>
+                <div class="sidebar-profil">
+                    <div class="sidebar-avatar">👤</div>
+                    <div class="sidebar-infos-utilisateur">
+                        <strong class="sidebar-nom-utilisateur"><?= htmlspecialchars($utilisateur_nom ?? '') ?></strong>
+                        <span class="badge-role-sidebar <?= $est_gerant ? 'role-gerant' : 'role-vendeur' ?>">
+                            <?= $est_gerant ? '⭐ Gérant' : '🛒 Vendeur' ?>
+                        </span>
+                    </div>
+                </div>
+            <?php endif; ?>
 
-        <?php
-        // Prise en charge des messages passés via l'URL ?msg=...
-        if (!empty($_GET['msg'])): ?>
-            <div class="succes">
-                <?= htmlspecialchars($_GET['msg']) ?>
-            </div>
-        <?php endif; ?>
+            <!-- LIENS DE NAVIGATION REGROUPÉS PAR SECTION -->
+            <nav class="sidebar-nav">
+                
+                <!-- GROUPE : GÉNÉRAL -->
+                <div class="sidebar-groupe">
+                    <span class="sidebar-groupe-titre">Général</span>
+                    <a href="<?= BASE_URL ?>index.php" class="sidebar-lien <?= strpos($page_courante, 'index.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">📊</span> Dashboard
+                    </a>
+                </div>
+
+                <!-- GROUPE : VENTES -->
+                <div class="sidebar-groupe">
+                    <span class="sidebar-groupe-titre">Ventes</span>
+                    <a href="<?= BASE_URL ?>ventes/nouvelle.php" class="sidebar-lien <?= strpos($page_courante, 'ventes/nouvelle.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">🛒</span> Nouvelle vente
+                    </a>
+                    <a href="<?= BASE_URL ?>ventes/historique.php" class="sidebar-lien <?= strpos($page_courante, 'ventes/historique.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">🧾</span> Historique des ventes
+                    </a>
+                </div>
+
+                <!-- GROUPE : PRODUITS -->
+                <div class="sidebar-groupe">
+                    <span class="sidebar-groupe-titre">Produits</span>
+                    <a href="<?= BASE_URL ?>produits/liste.php" class="sidebar-lien <?= strpos($page_courante, 'produits/liste.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">📦</span> Catalogue
+                    </a>
+                    <a href="<?= BASE_URL ?>produits/ajouter.php" class="sidebar-lien <?= strpos($page_courante, 'produits/ajouter.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">➕</span> Ajouter un produit
+                    </a>
+                </div>
+
+                <!-- GROUPE : STOCK -->
+                <div class="sidebar-groupe">
+                    <span class="sidebar-groupe-titre">Stock</span>
+                    <a href="<?= BASE_URL ?>stock/entree.php" class="sidebar-lien <?= strpos($page_courante, 'stock/entree.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">📥</span> Entrée de stock
+                    </a>
+                    <a href="<?= BASE_URL ?>stock/sortie.php" class="sidebar-lien <?= strpos($page_courante, 'stock/sortie.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">📤</span> Sortie manuelle
+                    </a>
+                    <a href="<?= BASE_URL ?>stock/mouvements.php" class="sidebar-lien <?= strpos($page_courante, 'stock/mouvements.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">📜</span> Mouvements
+                    </a>
+                </div>
+
+                <!-- GROUPE : ALERTES -->
+                <div class="sidebar-groupe">
+                    <span class="sidebar-groupe-titre">Surveillance</span>
+                    <a href="<?= BASE_URL ?>stock/alertes.php" class="sidebar-lien <?= strpos($page_courante, 'stock/alertes.php') !== false ? 'actif' : '' ?>">
+                        <span class="sidebar-icone">⚠️</span> Alertes stock
+                        <?php if ($nb_produits_alerte > 0): ?>
+                            <span class="badge-alerte-nav"><?= $nb_produits_alerte ?></span>
+                        <?php endif; ?>
+                    </a>
+                </div>
+
+                <!-- GROUPE : ADMINISTRATION (RÉSERVÉ AU GÉRANT, RG8) -->
+                <?php if ($est_gerant): ?>
+                    <div class="sidebar-groupe">
+                        <span class="sidebar-groupe-titre">Administration</span>
+                        <a href="<?= BASE_URL ?>utilisateurs/liste.php" class="sidebar-lien <?= strpos($page_courante, 'utilisateurs/') !== false ? 'actif' : '' ?>">
+                            <span class="sidebar-icone">👥</span> Utilisateurs
+                        </a>
+                        <a href="<?= BASE_URL ?>journal.php" class="sidebar-lien <?= strpos($page_courante, 'journal.php') !== false ? 'actif' : '' ?>">
+                            <span class="sidebar-icone">🛡️</span> Journal d'actions
+                        </a>
+                        <a href="<?= BASE_URL ?>corbeille.php" class="sidebar-lien <?= strpos($page_courante, 'corbeille.php') !== false ? 'actif' : '' ?>">
+                            <span class="sidebar-icone">🗑️</span> Corbeille
+                        </a>
+                    </div>
+                <?php endif; ?>
+
+                <!-- DÉCONNEXION -->
+                <div class="sidebar-groupe" style="margin-top: auto; padding-top: 15px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+                    <a href="<?= BASE_URL ?>logout.php" class="sidebar-lien sidebar-lien-logout">
+                        <span class="sidebar-icone">🚪</span> Déconnexion
+                    </a>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- ZONE DE CONTENU PRINCIPAL -->
+        <div class="conteneur-corps-app">
+            <main class="conteneur principal">
+                
+                <?php
+                // Messages flash
+                if (!empty($_SESSION['message_succes'])): ?>
+                    <div class="succes">
+                        <?= htmlspecialchars($_SESSION['message_succes']) ?>
+                    </div>
+                    <?php unset($_SESSION['message_succes']); ?>
+                <?php endif; ?>
+
+                <?php if (!empty($_SESSION['message_erreur'])): ?>
+                    <div class="alerte">
+                        <?= htmlspecialchars($_SESSION['message_erreur']) ?>
+                    </div>
+                    <?php unset($_SESSION['message_erreur']); ?>
+                <?php endif; ?>
+
+                <?php if (!empty($_GET['msg'])): ?>
+                    <div class="succes">
+                        <?= htmlspecialchars($_GET['msg']) ?>
+                    </div>
+                <?php endif; ?>
