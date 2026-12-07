@@ -22,8 +22,11 @@ require_once __DIR__ . '/../includes/fonctions.php';
 
 $titre_page = "Gestion des utilisateurs - Boutique";
 
-// RÈGLE 2 : Requête préparée pour charger tous les utilisateurs
-$sql = "SELECT id, nom, login, role, actif FROM utilisateurs ORDER BY nom ASC";
+// RÈGLE 2 : Requête préparée pour charger tous les utilisateurs et leur éventuel gérant
+$sql = "SELECT u.id, u.nom, u.login, u.role, u.actif, g.nom AS gerant_nom 
+        FROM utilisateurs u
+        LEFT JOIN utilisateurs g ON g.id = u.gerant_id
+        ORDER BY u.nom ASC";
 $stmt = $pdo->prepare($sql);
 $stmt->execute();
 $utilisateurs = $stmt->fetchAll();
@@ -80,6 +83,9 @@ require_once __DIR__ . '/../includes/header.php';
                                     <span style="background: #e0e7ff; color: #3730a3; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold;">
                                         🛒 Vendeur
                                     </span>
+                                    <?php if (!empty($u['gerant_nom'])): ?>
+                                        <br><small style="color: var(--couleur-texte-secondaire);">Rattaché à : <?= htmlspecialchars($u['gerant_nom']) ?></small>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </td>
                             <td>

@@ -18,15 +18,22 @@ if (!defined('ROOT_PATH')) {
     define('ROOT_PATH', dirname(__DIR__));
 }
 
-// BASE_URL donne l'URL web de base pour le navigateur (ex: /boutique/)
-// Cela permet de faire des liens HTML et des redirections qui fonctionnent partout.
+// BASE_URL donne l'URL web de base pour le navigateur (ex: /boutique/ en local, ou / à la racine d'un domaine)
+// Calcul dynamique portable : fonctionne sans modification sous WAMP ou sur un hébergement distant.
 if (!defined('BASE_URL')) {
-    // Détection automatique : si le projet est dans un sous-dossier /boutique/ sur WAMP
-    $script_path = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
-    if (strpos($script_path, '/boutique/') !== false) {
-        define('BASE_URL', '/boutique/');
+    $doc_root  = str_replace('\\', '/', rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/\\'));
+    $root_norm = str_replace('\\', '/', ROOT_PATH);
+
+    if ($doc_root !== '' && strpos($root_norm, $doc_root) === 0) {
+        $relatif = trim(substr($root_norm, strlen($doc_root)), '/');
+        define('BASE_URL', $relatif === '' ? '/' : '/' . $relatif . '/');
     } else {
-        define('BASE_URL', '/');
+        $script_path = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+        if (strpos($script_path, '/boutique/') !== false) {
+            define('BASE_URL', '/boutique/');
+        } else {
+            define('BASE_URL', '/');
+        }
     }
 }
 

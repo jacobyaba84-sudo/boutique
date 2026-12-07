@@ -88,11 +88,14 @@ if ($page > $nb_pages) $page = $nb_pages;
 $offset = ($page - 1) * $limite;
 
 // ====================================================================
-// 3. RÉCUPÉRATION DES VENTES REGROUPÉES
+// 3. RÉCUPÉRATION DES VENTES REGROUPÉES (avec client & éventuel crédit restant)
 // ====================================================================
-$sql_ventes = "SELECT v.id, v.date_vente, v.remise, v.total, v.mode_paiement, u.nom AS vendeur_nom 
+$sql_ventes = "SELECT v.id, v.date_vente, v.remise, v.total, v.montant_paye, v.mode_paiement, 
+                      u.nom AS vendeur_nom, c.nom AS client_nom,
+                      COALESCE((SELECT SUM(r.montant) FROM remboursements r WHERE r.vente_id = v.id), 0) AS total_rembourse
                FROM ventes v 
                JOIN utilisateurs u ON u.id = v.utilisateur_id 
+               LEFT JOIN clients c ON c.id = v.client_id
                $where_clause 
                ORDER BY v.date_vente DESC, v.id DESC 
                LIMIT :limite OFFSET :offset";
@@ -162,6 +165,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <option value="">-- Tous les modes --</option>
                     <option value="especes" <?= $mode_filtre === 'especes' ? 'selected' : '' ?>>💵 Espèces</option>
                     <option value="mobile_money" <?= $mode_filtre === 'mobile_money' ? 'selected' : '' ?>>📱 Mobile Money</option>
+                    <option value="credit" <?= $mode_filtre === 'credit' ? 'selected' : '' ?>>📒 À crédit</option>
                 </select>
             </div>
 
@@ -234,10 +238,33 @@ require_once __DIR__ . '/../includes/header.php';
                                 <span style="background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold;">
                                     📱 Mobile Money
                                 </span>
+                            <?php elseif ($v['mode_paiement'] === 'credit'): ?>
+                                <?php $reste_credit = max(0, (int)$v['total'] - (int)$v['montant_paye'] - (int)$v['total_rembourse']); ?>
+                                <span style="background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold;">
+                                    📒 À crédit
+                                </span>
+                                <?php if (!empty($v['client_nom'])): ?>
+                                    <span style="margin-left: 8px; font-size: 0.9rem;">
+                                        Client : <strong><?= htmlspecialchars($v['client_nom']) ?></strong>
+                                    </span>
+                                <?php endif; ?>
+                                <?php if ($reste_credit > 0): ?>
+                                    <span style="margin-left: 8px; color: var(--couleur-alerte); font-weight: bold; font-size: 0.9rem;">
+                                        (Reste dû : <?= htmlspecialchars(formater_fcfa($reste_credit)) ?>)
+                                    </span>
+                                    <a href="<?= BASE_URL ?>remboursements/enregistrer.php?vente_id=<?= (int)$v['id'] ?>" class="btn btn-sm btn-succes" style="margin-left: 6px; padding: 2px 8px;">
+                                        💳 Rembourser
+                                    </a>
+                                <?php else: ?>
+                                    <span style="margin-left: 8px; color: var(--couleur-succes); font-weight: bold; font-size: 0.85rem;">(✅ Soldée)</span>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <span style="background: #e0e7ff; color: #3730a3; padding: 3px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold;">
                                     💵 Espèces
                                 </span>
+                                <?php if (!empty($v['client_nom'])): ?>
+                                    <span style="margin-left: 8px; font-size: 0.9rem;">Client : <strong><?= htmlspecialchars($v['client_nom']) ?></strong></span>
+                                <?php endif; ?>
                             <?php endif; ?>
 
                             <?php if ((int)$v['remise'] > 0): ?>

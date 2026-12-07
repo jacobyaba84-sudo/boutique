@@ -154,6 +154,16 @@ function url_absolue_base(): string {
 }
 
 /**
+ * Indique si l'application tourne en environnement de développement local (WAMP / localhost).
+ * Utilisé pour afficher un aperçu de secours lors des tests sans serveur SMTP ou Google OAuth configuré.
+ */
+function est_mode_dev_local(): bool {
+    $hote = strtolower($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost');
+    $hote = explode(':', $hote)[0];
+    return in_array($hote, ['localhost', '127.0.0.1', '::1'], true);
+}
+
+/**
  * Envoie un e-mail HTML via PHPMailer en utilisant la configuration de config/mail.php.
  * 
  * Pourquoi passer par PHPMailer plutôt que mail() natif de PHP ?
@@ -164,20 +174,41 @@ function url_absolue_base(): string {
  * @param string $destinataire Adresse e-mail du destinataire.
  * @param string $sujet Objet de l'e-mail.
  * @param string $corps_html Contenu HTML du message.
+ * @param string|null $erreur_detail Reçoit le message d'erreur détaillé en cas d'échec.
  * @return bool true si l'envoi a réussi, false sinon.
  */
-function envoyer_email(string $destinataire, string $sujet, string $corps_html): bool {
+function envoyer_email(string $destinataire, string $sujet, string $corps_html, ?string &$erreur_detail = null): bool {
     $autoload = __DIR__ . '/../vendor/autoload.php';
     $config_path = __DIR__ . '/../config/mail.php';
 
-    if (!file_exists($autoload) || !file_exists($config_path)) {
-        error_log("PHPMailer ou config/mail.php manquant.");
+    if (!file_exists($autoload)) {
+        $erreur_detail = "PHPMailer (vendor/autoload.php) est introuvable.";
+        error_log($erreur_detail);
+        return false;
+    }
+
+    if (!file_exists($config_path)) {
+        $erreur_detail = "Le fichier config/mail.php est manquant (copiez config/mail.example.php).";
+        error_log($erreur_detail);
         return false;
     }
 
     $config = require $config_path;
-    if (empty($config['smtp_password']) || empty($config['smtp_username'])) {
-        error_log("Configuration SMTP incomplète dans config/mail.php (mot de passe vide).");
+    $host       = trim((string)($config['host']       ?? $config['HOST']         ?? $config['smtp_host']     ?? 'smtp.gmail.com'));
+    $port       = (int)($config['port']              ?? $config['PORT']         ?? $config['smtp_port']     ?? 587);
+    $encryption = strtolower(trim((string)($config['encryption'] ?? $config['SECURE'] ?? $config['smtp_secure'] ?? 'tls')));
+    $username   = trim((string)($config['username']   ?? $config['USERNAME']     ?? $config['smtp_username'] ?? ''));
+    $password   = trim((string)($config['password']   ?? $config['APP_PASSWORD'] ?? $config['smtp_password'] ?? ''));
+    $from_email = trim((string)($config['from_email'] ?? $config['FROM_EMAIL']   ?? $username));
+    $from_name  = trim((string)($config['from_name']  ?? $config['FROM_NAME']    ?? 'Boutique de Quartier'));
+
+    if (
+        $username === '' || $password === '' ||
+        $username === 'votre.adresse@gmail.com' ||
+        $password === 'xxxxxxxxxxxxxxxx'
+    ) {
+        $erreur_detail = "Configuration SMTP incomplète : veuillez renseigner 'username' et votre mot de passe d'application ('password') dans config/mail.php.";
+        error_log($erreur_detail);
         return false;
     }
 
@@ -186,27 +217,29 @@ function envoyer_email(string $destinataire, string $sujet, string $corps_html):
     try {
         $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
         $mail->isSMTP();
-        $mail->Host       = $config['smtp_host'] ?? 'smtp.gmail.com';
+        $mail->Host       = $host;
         $mail->SMTPAuth   = true;
-        $mail->Username   = $config['smtp_username'];
-        $mail->Password   = $config['smtp_password'];
-        $mail->SMTPSecure = ($config['smtp_secure'] ?? 'tls') === 'ssl'
+        $mail->Username   = $username;
+        $mail->Password   = $password;
+        $mail->SMTPSecure = ($encryption === 'ssl')
             ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
             : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = (int)($config['smtp_port'] ?? 587);
+        $mail->Port       = $port;
         $mail->CharSet    = 'UTF-8';
+        $mail->Timeout    = 15;
 
-        $mail->setFrom($config['from_email'] ?? $config['smtp_username'], $config['from_name'] ?? 'Boutique de Quartier');
+        $mail->setFrom($from_email, $from_name);
         $mail->addAddress($destinataire);
 
         $mail->isHTML(true);
         $mail->Subject = $sujet;
         $mail->Body    = $corps_html;
-        $mail->AltBody = strip_tags($corps_html);
+        $mail->AltBody = strip_tags(str_replace(['<br>', '<br/>', '</p>'], "\n", $corps_html));
 
         $mail->send();
         return true;
     } catch (\Throwable $e) {
+        $erreur_detail = "Échec d'envoi SMTP : " . $e->getMessage();
         error_log("Erreur PHPMailer : " . $e->getMessage());
         return false;
     }

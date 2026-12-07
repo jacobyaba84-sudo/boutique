@@ -28,10 +28,13 @@ use Dompdf\Options;
 
 $vente_id = (int) ($_GET['id'] ?? 0);
 
-// Chargement de la vente
-$sql_vente = "SELECT v.id, v.date_vente, v.remise, v.total, v.montant_paye, v.mode_paiement, v.supprime, u.nom AS vendeur_nom 
+// Chargement de la vente avec client et éventuels remboursements
+$sql_vente = "SELECT v.id, v.date_vente, v.remise, v.total, v.montant_paye, v.mode_paiement, v.supprime, 
+                     u.nom AS vendeur_nom, c.nom AS client_nom,
+                     COALESCE((SELECT SUM(r.montant) FROM remboursements r WHERE r.vente_id = v.id), 0) AS total_rembourse
               FROM ventes v
               JOIN utilisateurs u ON u.id = v.utilisateur_id
+              LEFT JOIN clients c ON c.id = v.client_id
               WHERE v.id = :id 
               LIMIT 1";
 $stmt_v = $pdo->prepare($sql_vente);
@@ -59,7 +62,15 @@ foreach ($lignes as $l) {
 
 $date_formatee = date('d/m/Y à H:i:s', strtotime($vente['date_vente']));
 $num_ticket = str_pad((string)$vente['id'], 6, '0', STR_PAD_LEFT);
-$mode_paiement_libelle = ($vente['mode_paiement'] === 'mobile_money') ? 'Mobile Money (Wave/Orange/MTN/Moov)' : 'Espèces (Cash)';
+if ($vente['mode_paiement'] === 'mobile_money') {
+    $mode_paiement_libelle = 'Mobile Money (Wave/Orange/MTN/Moov)';
+} elseif ($vente['mode_paiement'] === 'credit') {
+    $mode_paiement_libelle = 'À crédit (Dette client)';
+} else {
+    $mode_paiement_libelle = 'Espèces (Cash)';
+}
+$paye_total = (int)$vente['montant_paye'] + (int)$vente['total_rembourse'];
+$reste_du = max(0, (int)$vente['total'] - $paye_total);
 
 // Construction du template HTML optimisé pour Dompdf
 ob_start();
@@ -180,6 +191,9 @@ ob_start();
             <div class="ticket-num">TICKET N° #<?= $num_ticket ?></div>
             <p>Date : <?= $date_formatee ?></p>
             <p>Vendeur : <strong><?= htmlspecialchars($vente['vendeur_nom']) ?></strong></p>
+            <?php if (!empty($vente['client_nom'])): ?>
+                <p>Client : <strong><?= htmlspecialchars($vente['client_nom']) ?></strong></p>
+            <?php endif; ?>
         </div>
 
         <table>
@@ -216,13 +230,23 @@ ob_start();
                     </tr>
                 <?php endif; ?>
                 <tr class="grand-total">
-                    <td>TOTAL PAYÉ :</td>
+                    <td>TOTAL VENTE :</td>
                     <td class="text-right"><?= htmlspecialchars(formater_fcfa((int)$vente['total'])) ?></td>
                 </tr>
                 <tr>
                     <td style="color: #64748b; font-size: 10px; padding-top: 6px;">Mode de règlement :</td>
                     <td class="text-right" style="color: #64748b; font-size: 10px; padding-top: 6px;"><strong><?= $mode_paiement_libelle ?></strong></td>
                 </tr>
+                <?php if ($vente['mode_paiement'] === 'credit'): ?>
+                <tr>
+                    <td style="color: #15803d; font-size: 10px;">Montant déjà réglé :</td>
+                    <td class="text-right" style="color: #15803d; font-size: 10px;"><strong><?= htmlspecialchars(formater_fcfa($paye_total)) ?></strong></td>
+                </tr>
+                <tr>
+                    <td style="color: #b91c1c; font-size: 11px; font-weight: bold;">Reste à payer :</td>
+                    <td class="text-right" style="color: #b91c1c; font-size: 11px; font-weight: bold;"><?= htmlspecialchars(formater_fcfa($reste_du)) ?></td>
+                </tr>
+                <?php endif; ?>
             </table>
         </div>
 

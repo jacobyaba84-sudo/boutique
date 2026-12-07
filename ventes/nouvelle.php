@@ -113,11 +113,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ACTION 4 : VIDER TOTALEMENT LE PANIER
     elseif ($action === 'vider') {
         $_SESSION['panier'] = [];
+        unset($_SESSION['panier_client_id']);
         $_SESSION['message_succes'] = "Le panier a été vidé.";
         header("Location: " . BASE_URL . "ventes/nouvelle.php");
         exit;
     }
+
+    // ACTION 5 : CRÉER RAPIDEMENT UN CLIENT DEPUIS LA CAISSE
+    elseif ($action === 'creer_client_rapide') {
+        $nom_cli = trim($_POST['nouveau_client_nom'] ?? '');
+        $tel_cli = preg_replace('/\s+/', '', trim($_POST['nouveau_client_tel'] ?? ''));
+
+        if (mb_strlen($nom_cli) < 2) {
+            $erreurs[] = "Le nom du nouveau client doit comporter au moins 2 caractères.";
+        } elseif ($tel_cli !== '' && mb_strlen($tel_cli) > 10) {
+            $erreurs[] = "Le téléphone du client ne doit pas dépasser 10 chiffres.";
+        } else {
+            $stmt_nc = $pdo->prepare("INSERT INTO clients (nom, telephone, solde_credit, supprime) VALUES (:nom, :tel, 0, 0)");
+            $stmt_nc->execute([
+                ':nom' => $nom_cli,
+                ':tel' => ($tel_cli !== '' ? $tel_cli : null)
+            ]);
+            $new_cli_id = (int)$pdo->lastInsertId();
+            $_SESSION['panier_client_id'] = $new_cli_id;
+            enregistrer_action($pdo, 'creation_client', "Création rapide en caisse du client « $nom_cli » (ID: $new_cli_id)");
+            $_SESSION['message_succes'] = "Client « $nom_cli » créé et sélectionné pour cette vente.";
+            header("Location: " . BASE_URL . "ventes/nouvelle.php");
+            exit;
+        }
+    }
 }
+
+// Récupération des clients actifs pour la sélection au comptoir
+$clients_actifs = $pdo->query("SELECT id, nom, telephone, solde_credit FROM clients WHERE supprime = 0 ORDER BY nom ASC")->fetchAll();
+$client_selectionne = (int) ($_SESSION['panier_client_id'] ?? 0);
+$plafond_credit = (int) (lire_parametre($pdo, 'plafond_credit') ?: 100000);
 
 // Récupération de tous les produits actifs et non supprimés avec stock > 0 pour le sélecteur
 $sql_produits_dispos = "SELECT id, nom, prix_vente, stock FROM produits WHERE actif = 1 AND supprime = 0 AND stock > 0 ORDER BY nom ASC";
@@ -282,20 +312,84 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <!-- CRÉATION RAPIDE D'UN CLIENT (AU BESOIN, SANS QUITTER LA CAISSE) -->
+            <details style="margin-bottom: 16px; background: #f8fafc; padding: 10px 14px; border-radius: var(--rayon); border: 1px dashed var(--bordure);">
+                <summary style="cursor: pointer; font-weight: 600; color: var(--couleur-primaire);">
+                    ➕ Nouveau client rapide (pour vente à crédit ou suivi)
+                </summary>
+                <form action="<?= BASE_URL ?>ventes/nouvelle.php" method="POST" style="margin-top: 12px;">
+                    <input type="hidden" name="action" value="creer_client_rapide">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div class="groupe-formulaire" style="margin-bottom: 8px;">
+                            <label for="nouveau_client_nom" style="font-size: 0.85rem;">Nom du client : *</label>
+                            <input type="text" id="nouveau_client_nom" name="nouveau_client_nom" required placeholder="Ex: M. Konan">
+                        </div>
+                        <div class="groupe-formulaire" style="margin-bottom: 8px;">
+                            <label for="nouveau_client_tel" style="font-size: 0.85rem;">Téléphone (10 chiffres) :</label>
+                            <input type="text" id="nouveau_client_tel" name="nouveau_client_tel" maxlength="10" placeholder="Ex: 0708091011">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primaire">💾 Créer et sélectionner ce client</button>
+                </form>
+            </details>
+
             <!-- FORMULAIRE DE FINALISATION ET PAIEMENT -->
             <form action="<?= BASE_URL ?>ventes/enregistrer.php" method="POST">
+                <div class="groupe-formulaire">
+                    <label for="client_id">Client (obligatoire si vente à crédit - RG5) :</label>
+                    <select id="client_id" name="client_id">
+                        <option value="">-- Client de passage (anonyme) --</option>
+                        <?php foreach ($clients_actifs as $cl): ?>
+                            <option value="<?= (int)$cl['id'] ?>" <?= ((int)$cl['id'] === $client_selectionne) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($cl['nom']) ?>
+                                <?= !empty($cl['telephone']) ? ' (' . htmlspecialchars($cl['telephone']) . ')' : '' ?>
+                                <?= (int)$cl['solde_credit'] > 0 ? ' — Dette actuelle: ' . htmlspecialchars(formater_fcfa((int)$cl['solde_credit'])) : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
                 <div class="groupe-formulaire">
                     <label for="mode_paiement">Mode de règlement : *</label>
                     <select id="mode_paiement" name="mode_paiement" required style="font-size: 1.05rem; font-weight: bold;">
                         <option value="especes">💵 Espèces (Cash)</option>
                         <option value="mobile_money">📱 Mobile Money (Wave, Orange, MTN, Moov)</option>
+                        <option value="credit">📒 À crédit (Dette client — Plafond : <?= htmlspecialchars(formater_fcfa($plafond_credit)) ?>)</option>
                     </select>
+                </div>
+
+                <!-- BLOC ACOMPTE VISIBLE UNIQUEMENT SI MODE CRÉDIT -->
+                <div id="bloc-acompte-credit" class="groupe-formulaire" style="display: none; background: #fffbeb; padding: 12px; border-radius: var(--rayon); border: 1px solid #fcd34d;">
+                    <label for="montant_paye">Acompte versé aujourd'hui (FCFA) :</label>
+                    <input type="number" id="montant_paye" name="montant_paye" min="0" max="<?= max(0, $total_a_payer - 1) ?>" value="0" step="1">
+                    <small style="color: #92400e;">
+                        Laissez 0 FCFA si le client prend tout à crédit. Le reste sera ajouté à son solde dû (plafond max : <?= htmlspecialchars(formater_fcfa($plafond_credit)) ?>).
+                    </small>
                 </div>
 
                 <button type="submit" class="btn btn-succes btn-large" style="font-size: 1.15rem; padding: 14px;">
                     ✅ Valider et encaisser la vente
                 </button>
             </form>
+
+            <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                const selectMode = document.getElementById("mode_paiement");
+                const blocAcompte = document.getElementById("bloc-acompte-credit");
+                const selectClient = document.getElementById("client_id");
+                if (selectMode && blocAcompte) {
+                    function toggleCredit() {
+                        const isCredit = (selectMode.value === "credit");
+                        blocAcompte.style.display = isCredit ? "block" : "none";
+                        if (selectClient) {
+                            selectClient.required = isCredit;
+                        }
+                    }
+                    selectMode.addEventListener("change", toggleCredit);
+                    toggleCredit();
+                }
+            });
+            </script>
         <?php endif; ?>
     </div>
 

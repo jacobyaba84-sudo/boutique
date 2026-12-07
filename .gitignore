@@ -1,3 +1,5 @@
 config/mail.php
+config/google.php
+config/db.php
 vendor/
 .env

@@ -24,6 +24,7 @@ if (!empty($_SESSION['user_id'])) {
 
 $message_info = '';
 $erreur = '';
+$lien_dev_local = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $saisie = trim($_POST['identifiant_ou_email'] ?? '');
@@ -65,23 +66,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                    . "<p>Ou copiez ce lien dans votre navigateur :<br><small>" . htmlspecialchars($lien_reset) . "</small></p>"
                    . "<p>Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.</p>";
 
-            $envoi_ok = envoyer_email($utilisateur['email'], $sujet, $corps);
+            $erreur_smtp = null;
+            $envoi_ok = envoyer_email($utilisateur['email'], $sujet, $corps, $erreur_smtp);
 
             enregistrer_action(
                 $pdo,
-                'demande_reset_mdp',
+                $envoi_ok ? 'demande_reset_mdp' : 'echec_envoi_email',
                 $envoi_ok
                     ? "Lien de réinitialisation envoyé à " . $utilisateur['email']
-                    : "Jeton généré mais échec d'envoi SMTP (vérifier config/mail.php) pour " . $utilisateur['login'],
+                    : "Échec envoi SMTP (reset mdp) pour " . $utilisateur['login'] . " : " . ($erreur_smtp ?? 'Erreur inconnue'),
                 (int)$utilisateur['id'],
                 $utilisateur['nom'],
                 'utilisateur'
             );
-        }
 
-        // RÈGLE DE SÉCURITÉ : Toujours afficher un message générique pour éviter
-        // qu'un attaquant ne découvre quelles adresses e-mail existent en base.
-        $message_info = "Si un compte actif avec une adresse e-mail valide correspond à votre saisie, un lien de réinitialisation vient d'être envoyé (valable 30 minutes).";
+            if (!$envoi_ok) {
+                $erreur = "Le lien a été généré mais l'e-mail n'a pas pu être envoyé : " . ($erreur_smtp ?? "vérifiez config/mail.php");
+                if (est_mode_dev_local()) {
+                    $lien_dev_local = $lien_reset;
+                }
+            } else {
+                $message_info = "Un lien de réinitialisation vient d'être envoyé à " . $utilisateur['email'] . " (valable 30 minutes).";
+            }
+        } else {
+            // RÈGLE DE SÉCURITÉ : Message neutre si le compte ou l'e-mail n'est pas trouvé
+            $message_info = "Si un compte actif avec une adresse e-mail valide correspond à votre saisie, un lien de réinitialisation vient d'être envoyé (valable 30 minutes).";
+        }
     }
 }
 
@@ -123,6 +133,18 @@ $titre_page = "Mot de passe oublié - Boutique";
 
             <?php if ($message_info !== ''): ?>
                 <div class="succes"><?= htmlspecialchars($message_info) ?></div>
+            <?php endif; ?>
+
+            <?php if ($lien_dev_local !== ''): ?>
+                <div style="background: #eff6ff; border: 1px solid #93c5fd; border-radius: var(--rayon); padding: 14px; margin-bottom: 18px; font-size: 0.9rem;">
+                    <strong>🧪 Mode développement local :</strong><br>
+                    SMTP n'étant pas encore configuré, voici votre lien de réinitialisation pour tester immédiatement :
+                    <div style="margin-top: 8px;">
+                        <a href="<?= htmlspecialchars($lien_dev_local) ?>" class="btn btn-sm btn-primaire">
+                            🔑 Ouvrir le lien de réinitialisation
+                        </a>
+                    </div>
+                </div>
             <?php endif; ?>
 
             <form action="<?= BASE_URL ?>mot_de_passe_oublie.php" method="POST">

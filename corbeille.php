@@ -37,6 +37,15 @@ $stmt_ventes = $pdo->prepare($sql_ventes);
 $stmt_ventes->execute();
 $ventes_supprimees = $stmt_ventes->fetchAll();
 
+// 3. Chargement des clients supprimés
+$sql_clients = "SELECT id, nom, telephone, solde_credit, supprime_le 
+                FROM clients 
+                WHERE supprime = 1 
+                ORDER BY supprime_le DESC, nom ASC";
+$stmt_clients = $pdo->prepare($sql_clients);
+$stmt_clients->execute();
+$clients_supprimes = $stmt_clients->fetchAll();
+
 $titre_page = "Corbeille & Restauration - Boutique";
 require_once __DIR__ . '/includes/header.php';
 ?>
@@ -142,6 +151,50 @@ require_once __DIR__ . '/includes/header.php';
                                 <form action="<?= BASE_URL ?>ventes/restaurer.php" method="POST" style="display: inline-block; margin-left: 6px;"
                                       onsubmit="return confirm('Voulez-vous restaurer la vente #<?= (int)$v['id'] ?> et réintégrer son montant dans les comptes ?');">
                                     <input type="hidden" name="id" value="<?= (int)$v['id'] ?>">
+                                    <button type="submit" class="btn btn-sm btn-succes">
+                                        ♻️ Restaurer
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+
+    <!-- SECTION 3 : CLIENTS SUPPRIMÉS -->
+    <h3 style="color: var(--couleur-primaire); font-size: 1.15rem; margin: 28px 0 12px 0; display: flex; align-items: center; gap: 8px;">
+        👥 Clients dans la corbeille (<?= count($clients_supprimes) ?>)
+    </h3>
+
+    <?php if (empty($clients_supprimes)): ?>
+        <div style="background: #f9fafb; padding: 16px; border-radius: var(--rayon); border: 1px dashed var(--bordure); text-align: center; color: var(--couleur-texte-secondaire);">
+            Aucun client dans la corbeille.
+        </div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nom</th>
+                        <th>Téléphone</th>
+                        <th>Date de suppression</th>
+                        <th class="text-centre">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($clients_supprimes as $c): ?>
+                        <tr>
+                            <td><strong><?= htmlspecialchars($c['nom']) ?></strong></td>
+                            <td><?= htmlspecialchars($c['telephone'] ?? 'Non renseigné') ?></td>
+                            <td style="color: var(--couleur-texte-secondaire); font-size: 0.85rem;">
+                                <?= $c['supprime_le'] ? date('d/m/Y H:i', strtotime($c['supprime_le'])) : 'Inconnue' ?>
+                            </td>
+                            <td class="text-centre">
+                                <form action="<?= BASE_URL ?>clients/restaurer.php" method="POST" style="display: inline-block;"
+                                      onsubmit="return confirm('Voulez-vous restaurer ce client ?');">
+                                    <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
                                     <button type="submit" class="btn btn-sm btn-succes">
                                         ♻️ Restaurer
                                     </button>

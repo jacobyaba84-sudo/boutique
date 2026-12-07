@@ -685,3 +685,128 @@ textarea:focus {
         width: calc(100% - 260px);
     }
 }
+
+
+/* ====================================================================
+   11. PERSISTANCE, SOUS-MENUS REPLIABLES ET MODE COMPACT DESKTOP
+   ==================================================================== */
+/* Désactive les transitions au tout premier rendu pour éviter tout saut visuel */
+html.sans-transition *,
+html.sans-transition *::before,
+html.sans-transition *::after {
+    transition: none !important;
+}
+
+.sidebar-profil {
+    text-decoration: none;
+}
+
+.sidebar-profil:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-replier-sidebar {
+    display: none;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #cbd5e1;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.btn-replier-sidebar:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+.sidebar-groupe-btn {
+    width: 100%;
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 18px 4px 18px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.sidebar-groupe-btn .sidebar-groupe-titre {
+    padding: 0;
+}
+
+.sidebar-fleche {
+    color: #64748b;
+    font-size: 0.75rem;
+    transition: transform 0.2s ease;
+}
+
+.sidebar-groupe.ferme .sidebar-fleche {
+    transform: rotate(-90deg);
+}
+
+.sidebar-groupe.ferme .sidebar-sous-menu {
+    display: none;
+}
+
+.sidebar-sous-menu {
+    display: flex;
+    flex-direction: column;
+}
+
+@media (min-width: 992px) {
+    .btn-replier-sidebar {
+        display: inline-block;
+    }
+
+    .barre-laterale {
+        transition: width 0.2s ease;
+    }
+
+    .conteneur-corps-app {
+        transition: margin-left 0.2s ease, width 0.2s ease;
+    }
+
+    /* État replié mémorisé dans localStorage */
+    html.sidebar-repliee .barre-laterale {
+        width: 72px;
+    }
+
+    html.sidebar-repliee .conteneur-corps-app {
+        margin-left: 72px;
+        width: calc(100% - 72px);
+    }
+
+    html.sidebar-repliee .sidebar-texte,
+    html.sidebar-repliee .sidebar-groupe-btn,
+    html.sidebar-repliee .badge-alerte-nav {
+        display: none;
+    }
+
+    html.sidebar-repliee .sidebar-groupe.ferme .sidebar-sous-menu {
+        display: flex; /* En mode compact icônes seules, on garde les icônes accessibles */
+    }
+
+    html.sidebar-repliee .sidebar-en-tete {
+        justify-content: center;
+        gap: 6px;
+        padding: 16px 8px;
+    }
+
+    html.sidebar-repliee .sidebar-logo {
+        display: none;
+    }
+
+    html.sidebar-repliee .sidebar-profil {
+        justify-content: center;
+        padding: 12px 8px;
+    }
+
+    html.sidebar-repliee .sidebar-lien {
+        justify-content: center;
+        padding: 11px 8px;
+    }
+}

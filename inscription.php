@@ -2,61 +2,59 @@
 /**
  * ====================================================================
  * FICHIER : inscription.php
- * RÔLE : Formulaire d'inscription publique pour les nouveaux vendeurs.
+ * RÔLE : Formulaire d'inscription avec choix du rôle (Vendeur ou Gérant)
+ *        et rattachement obligatoire d'un vendeur à un gérant existant.
  * ====================================================================
- * Pourquoi ce fichier attribue-t-il le rôle 'vendeur' par défaut ?
- * RÈGLE DE SÉCURITÉ RG8 :
- * On ne permet JAMAIS à une personne s'inscrivant publiquement de s'auto-attribuer
- * le rôle de 'gérant'. Toute inscription reçoit le rôle de 'vendeur'.
- * Si cette personne doit devenir administratrice, seul un gérant déjà authentifié
- * pourra modifier son rôle depuis la gestion des utilisateurs.
  */
 
-// 1. Démarrage de la session et inclusion des fichiers nécessaires
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/fonctions.php';
 
-// Si l'utilisateur est déjà connecté, inutile d'afficher le formulaire d'inscription
 if (!empty($_SESSION['user_id'])) {
     header("Location: " . BASE_URL . "index.php");
     exit;
 }
 
+// Chargement de la liste des gérants actifs pour le rattachement d'un vendeur
+$gerants_actifs = $pdo->query("SELECT id, nom, login FROM utilisateurs WHERE role = 'gerant' AND actif = 1 ORDER BY nom ASC")->fetchAll();
+
 $erreurs = [];
 $nom = '';
 $login = '';
 $email = '';
+$role_choisi = 'vendeur';
+$gerant_id_choisi = 0;
 
-// 2. Traitement du formulaire en POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom                  = trim($_POST['nom'] ?? '');
     $login                = trim($_POST['login'] ?? '');
     $email                = trim($_POST['email'] ?? '');
+    $role_choisi          = $_POST['role'] ?? 'vendeur';
+    $gerant_id_choisi     = (int) ($_POST['gerant_id'] ?? 0);
     $mot_de_passe         = $_POST['mot_de_passe'] ?? '';
     $mot_de_passe_confirm = $_POST['mot_de_passe_confirm'] ?? '';
 
-    // Validation du nom (au moins 3 caractères)
+    if (!in_array($role_choisi, ['vendeur', 'gerant'], true)) {
+        $erreurs[] = "Le rôle sélectionné est invalide.";
+    }
+
     if (mb_strlen($nom) < 3) {
         $erreurs[] = "Le nom complet doit comporter au moins 3 caractères.";
     }
 
-    // Validation du login (au moins 3 caractères)
     if (mb_strlen($login) < 3) {
         $erreurs[] = "L'identifiant de connexion doit comporter au moins 3 caractères.";
     } else {
-        // Vérification de l'unicité du login en base
-        $sql_check = "SELECT id FROM utilisateurs WHERE login = :login LIMIT 1";
-        $stmt_check = $pdo->prepare($sql_check);
+        $stmt_check = $pdo->prepare("SELECT id FROM utilisateurs WHERE login = :login LIMIT 1");
         $stmt_check->execute([':login' => $login]);
         if ($stmt_check->fetch()) {
             $erreurs[] = "L'identifiant « " . htmlspecialchars($login) . " » est déjà utilisé par un autre compte.";
         }
     }
 
-    // Validation de l'e-mail (facultatif, mais doit être valide et unique s'il est saisi)
     if ($email !== '') {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $erreurs[] = "L'adresse e-mail saisie n'est pas valide.";
@@ -69,49 +67,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Validation du mot de passe (au moins 8 caractères)
+    // Si le rôle choisi est Vendeur et qu'il existe des gérants en base, vérifier le rattachement
+    $gerant_id_final = null;
+    if ($role_choisi === 'vendeur' && !empty($gerants_actifs)) {
+        if ($gerant_id_choisi <= 0) {
+            $erreurs[] = "Veuillez sélectionner le gérant auquel ce compte vendeur est rattaché.";
+        } else {
+            $stmt_ger = $pdo->prepare("SELECT id, nom FROM utilisateurs WHERE id = :id AND role = 'gerant' AND actif = 1 LIMIT 1");
+            $stmt_ger->execute([':id' => $gerant_id_choisi]);
+            $gerant_valide = $stmt_ger->fetch();
+            if (!$gerant_valide) {
+                $erreurs[] = "Le gérant sélectionné est invalide ou désactivé.";
+            } else {
+                $gerant_id_final = (int)$gerant_valide['id'];
+            }
+        }
+    }
+
     if (strlen($mot_de_passe) < 8) {
         $erreurs[] = "Le mot de passe doit comporter au moins 8 caractères.";
     }
 
-    // Vérification de la correspondance des deux mots de passe
     if ($mot_de_passe !== $mot_de_passe_confirm) {
         $erreurs[] = "La confirmation du mot de passe ne correspond pas au mot de passe saisi.";
     }
 
-    // Si aucune erreur, enregistrement de l'utilisateur
     if (empty($erreurs)) {
-        // Hachage sécurisé du mot de passe
         $hash = password_hash($mot_de_passe, PASSWORD_DEFAULT);
-        $role_defaut = 'vendeur'; // Rôle sécurisé attribué par défaut
 
         try {
-            $sql_ins = "INSERT INTO utilisateurs (nom, login, email, mot_de_passe, role, actif) 
-                        VALUES (:nom, :login, :email, :mot_de_passe, :role, 1)";
+            $sql_ins = "INSERT INTO utilisateurs (nom, login, email, mot_de_passe, role, gerant_id, actif) 
+                        VALUES (:nom, :login, :email, :mot_de_passe, :role, :gerant_id, 1)";
             $stmt_ins = $pdo->prepare($sql_ins);
             $stmt_ins->execute([
                 ':nom'          => $nom,
                 ':login'        => $login,
                 ':email'        => ($email !== '' ? $email : null),
                 ':mot_de_passe' => $hash,
-                ':role'         => $role_defaut
+                ':role'         => $role_choisi,
+                ':gerant_id'    => $gerant_id_final
             ]);
 
             $nouvel_id = (int)$pdo->lastInsertId();
+            $info_gerant = ($gerant_id_final !== null) ? ", rattaché au gérant ID #$gerant_id_final" : "";
 
-            // Enregistrement de l'inscription dans le journal d'actions
             enregistrer_action(
-                $pdo, 
-                'inscription', 
-                "Nouvelle inscription publique : « " . $nom . " » (Login: " . $login . ", Rôle: " . $role_defaut . ")",
+                $pdo,
+                'inscription',
+                "Nouvelle inscription : « $nom » (Login: $login, Rôle: $role_choisi$info_gerant)",
                 $nouvel_id,
                 $nom,
-                $role_defaut
+                $role_choisi
             );
 
-            // Message flash et redirection vers la connexion
-            $_SESSION['message_succes'] = "Compte créé avec succès ! Vous pouvez maintenant vous connecter.";
-            header("Location: " . BASE_URL . "login.php");
+            $_SESSION['message_succes'] = "Compte $role_choisi créé avec succès ! Vous pouvez maintenant vous connecter.";
+            header("Location: " . BASE_URL . "login.php?role=" . urlencode($role_choisi));
             exit;
 
         } catch (PDOException $e) {
@@ -141,7 +151,42 @@ $titre_page = "Créer un compte - Boutique de Quartier";
         }
         .carte-inscription {
             width: 100%;
-            max-width: 460px;
+            max-width: 480px;
+        }
+        .selecteur-role {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .option-role {
+            position: relative;
+            cursor: pointer;
+            margin: 0;
+        }
+        .option-role input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .carte-role {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            border: 2px solid var(--bordure);
+            border-radius: var(--rayon);
+            background: #f8fafc;
+            text-align: center;
+            transition: all 0.15s ease;
+        }
+        .option-role input:checked + .carte-role {
+            border-color: var(--couleur-primaire);
+            background: #eff6ff;
+            color: var(--couleur-primaire);
+            box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.12);
         }
     </style>
 </head>
@@ -149,8 +194,8 @@ $titre_page = "Créer un compte - Boutique de Quartier";
     <div class="conteneur page-inscription">
         <div class="carte carte-inscription">
             <h2 class="carte-titre text-centre">🏪 Boutique de Quartier</h2>
-            <p class="text-centre" style="margin-bottom: 20px; color: var(--couleur-texte-secondaire);">
-                Création d'un nouveau compte vendeur
+            <p class="text-centre" style="margin-bottom: 18px; color: var(--couleur-texte-secondaire);">
+                Création d'un nouveau compte utilisateur
             </p>
 
             <?php if (!empty($erreurs)): ?>
@@ -165,6 +210,45 @@ $titre_page = "Créer un compte - Boutique de Quartier";
             <?php endif; ?>
 
             <form action="<?= BASE_URL ?>inscription.php" method="POST">
+                <!-- CHOIX DU RÔLE : VENDEUR OU GÉRANT -->
+                <div class="groupe-formulaire">
+                    <label>Type de compte : *</label>
+                    <div class="selecteur-role">
+                        <label class="option-role">
+                            <input type="radio" name="role" value="vendeur" id="role_vendeur" <?= $role_choisi === 'vendeur' ? 'checked' : '' ?>>
+                            <span class="carte-role">
+                                <span style="font-size: 1.3rem;">🛒</span>
+                                <strong>Vendeur</strong>
+                            </span>
+                        </label>
+                        <label class="option-role">
+                            <input type="radio" name="role" value="gerant" id="role_gerant" <?= $role_choisi === 'gerant' ? 'checked' : '' ?>>
+                            <span class="carte-role">
+                                <span style="font-size: 1.3rem;">⭐</span>
+                                <strong>Gérant</strong>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- LISTE DES GÉRANTS (VISIBLE QUAND VENDEUR EST CHOISI) -->
+                <?php if (!empty($gerants_actifs)): ?>
+                    <div class="groupe-formulaire" id="bloc-gerant-rattachement" style="background: #f8fafc; padding: 12px; border-radius: var(--rayon); border: 1px solid var(--bordure);">
+                        <label for="gerant_id">Gérant de rattachement : *</label>
+                        <select id="gerant_id" name="gerant_id">
+                            <option value="">-- Sélectionner le gérant de la boutique --</option>
+                            <?php foreach ($gerants_actifs as $g): ?>
+                                <option value="<?= (int)$g['id'] ?>" <?= ((int)$g['id'] === $gerant_id_choisi) ? 'selected' : '' ?>>
+                                    ⭐ <?= htmlspecialchars($g['nom']) ?> (<?= htmlspecialchars($g['login']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small style="color: var(--couleur-texte-secondaire);">
+                            Indique avec quel gérant ce vendeur travaille.
+                        </small>
+                    </div>
+                <?php endif; ?>
+
                 <div class="groupe-formulaire">
                     <label for="nom">Nom complet : *</label>
                     <input type="text" id="nom" name="nom" required autofocus 
@@ -213,5 +297,27 @@ $titre_page = "Créer un compte - Boutique de Quartier";
             </div>
         </div>
     </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const radioVendeur = document.getElementById("role_vendeur");
+        const radioGerant  = document.getElementById("role_gerant");
+        const blocGerant   = document.getElementById("bloc-gerant-rattachement");
+        const selectGerant = document.getElementById("gerant_id");
+
+        function majBlocGerant() {
+            if (!blocGerant || !radioVendeur) return;
+            const estVendeur = radioVendeur.checked;
+            blocGerant.style.display = estVendeur ? "block" : "none";
+            if (selectGerant) {
+                selectGerant.required = estVendeur;
+            }
+        }
+
+        if (radioVendeur) radioVendeur.addEventListener("change", majBlocGerant);
+        if (radioGerant) radioGerant.addEventListener("change", majBlocGerant);
+        majBlocGerant();
+    });
+    </script>
 </body>
 </html>

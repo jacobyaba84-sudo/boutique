@@ -18,10 +18,13 @@ require_once __DIR__ . '/../includes/fonctions.php';
 
 $vente_id = (int) ($_GET['id'] ?? 0);
 
-// Chargement de l'en-tête de la vente avec jointure sur l'utilisateur qui a encaissé
-$sql_vente = "SELECT v.id, v.date_vente, v.remise, v.total, v.montant_paye, v.mode_paiement, u.nom AS vendeur_nom 
+// Chargement de l'en-tête de la vente avec jointure sur l'utilisateur et l'éventuel client
+$sql_vente = "SELECT v.id, v.date_vente, v.remise, v.total, v.montant_paye, v.mode_paiement, 
+                     u.nom AS vendeur_nom, c.nom AS client_nom,
+                     COALESCE((SELECT SUM(r.montant) FROM remboursements r WHERE r.vente_id = v.id), 0) AS total_rembourse
               FROM ventes v
               JOIN utilisateurs u ON u.id = v.utilisateur_id
+              LEFT JOIN clients c ON c.id = v.client_id
               WHERE v.id = :id 
               LIMIT 1";
 $stmt_v = $pdo->prepare($sql_vente);
@@ -75,6 +78,9 @@ require_once __DIR__ . '/../includes/header.php';
             <p style="font-size: 0.9rem; font-weight: bold; margin-top: 6px;">TICKET N° #<?= str_pad((string)$vente['id'], 6, '0', STR_PAD_LEFT) ?></p>
             <small style="color: var(--couleur-texte-secondaire);">Date : <?= date('d/m/Y à H:i:s', strtotime($vente['date_vente'])) ?></small><br>
             <small style="color: var(--couleur-texte-secondaire);">Vendeur : <?= htmlspecialchars($vente['vendeur_nom']) ?></small>
+            <?php if (!empty($vente['client_nom'])): ?>
+                <br><small style="color: var(--couleur-texte-secondaire);">Client : <strong><?= htmlspecialchars($vente['client_nom']) ?></strong></small>
+            <?php endif; ?>
         </div>
 
         <table style="width: 100%; font-size: 0.9rem; margin-bottom: 14px;">
@@ -112,14 +118,35 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
 
             <div style="display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: bold; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--bordure);">
-                <span>TOTAL PAYÉ :</span>
+                <span>TOTAL VENTE :</span>
                 <span style="color: var(--couleur-primaire);"><?= htmlspecialchars(formater_fcfa((int)$vente['total'])) ?></span>
             </div>
 
             <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--couleur-texte-secondaire); margin-top: 6px;">
                 <span>Mode de règlement :</span>
-                <span><strong><?= $vente['mode_paiement'] === 'mobile_money' ? '📱 Mobile Money' : '💵 Espèces' ?></strong></span>
+                <span><strong>
+                    <?php
+                    if ($vente['mode_paiement'] === 'mobile_money') echo '📱 Mobile Money';
+                    elseif ($vente['mode_paiement'] === 'credit') echo '📒 À crédit';
+                    else echo '💵 Espèces';
+                    ?>
+                </strong></span>
             </div>
+
+            <?php if ($vente['mode_paiement'] === 'credit'): ?>
+                <?php
+                $paye_total = (int)$vente['montant_paye'] + (int)$vente['total_rembourse'];
+                $reste_du = max(0, (int)$vente['total'] - $paye_total);
+                ?>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-top: 4px; color: var(--couleur-succes);">
+                    <span>Montant réglé / remboursé :</span>
+                    <strong><?= htmlspecialchars(formater_fcfa($paye_total)) ?></strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.95rem; margin-top: 4px; color: <?= $reste_du > 0 ? 'var(--couleur-alerte)' : 'var(--couleur-succes)' ?>;">
+                    <span><strong>Reste à payer :</strong></span>
+                    <strong><?= htmlspecialchars(formater_fcfa($reste_du)) ?></strong>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div style="text-align: center; border-top: 1px dashed var(--bordure); margin-top: 16px; padding-top: 12px; font-size: 0.85rem; color: var(--couleur-texte-secondaire);">
