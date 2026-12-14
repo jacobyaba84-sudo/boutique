@@ -22,13 +22,18 @@ require_once __DIR__ . '/../includes/fonctions.php';
 
 $titre_page = "Gestion des utilisateurs - Boutique";
 
-// RÈGLE 2 : Requête préparée pour charger tous les utilisateurs et leur éventuel gérant
+// RÈGLE 2 : Requête préparée — le gérant connecté ne voit que son propre compte et ses vendeurs rattachés
+$mon_id = (int) $_SESSION['user_id'];
 $sql = "SELECT u.id, u.nom, u.login, u.role, u.actif, g.nom AS gerant_nom 
         FROM utilisateurs u
         LEFT JOIN utilisateurs g ON g.id = u.gerant_id
-        ORDER BY u.nom ASC";
+        WHERE u.id = :mon_id_self OR u.gerant_id = :mon_id_vendeur
+        ORDER BY u.role ASC, u.nom ASC";
 $stmt = $pdo->prepare($sql);
-$stmt->execute();
+$stmt->execute([
+    ':mon_id_self'    => $mon_id,
+    ':mon_id_vendeur' => $mon_id
+]);
 $utilisateurs = $stmt->fetchAll();
 
 // Inclusion du gabarit d'en-tête

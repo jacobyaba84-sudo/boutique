@@ -142,30 +142,37 @@ require_once __DIR__ . '/../includes/header.php';
 
     <form action="<?= BASE_URL ?>produits/ajouter.php" method="POST">
         <div class="groupe-formulaire">
-            <label for="nom">Désignation du produit : *</label>
+            <label for="nom">Désignation du produit :</label>
             <input type="text" id="nom" name="nom" required 
                    value="<?= htmlspecialchars($nom) ?>" 
                    placeholder="Ex: Savon de ménage, Sucre 1 kg...">
         </div>
 
         <div class="groupe-formulaire">
-            <label for="categorie">Catégorie :</label>
-            <input type="text" id="categorie" name="categorie" 
+            <label for="categorie">Famille de produits (Facultatif) :</label>
+            <input type="text" id="categorie" name="categorie" list="liste-familles"
                    value="<?= htmlspecialchars($categorie) ?>" 
-                   placeholder="Ex: Alimentation, Boissons, Hygiène, Entretien...">
+                   placeholder="Ex: Alimentation, Produits ménagers, Boissons...">
+            <datalist id="liste-familles">
+                <option value="Alimentation">
+                <option value="Boissons">
+                <option value="Hygiène">
+                <option value="Produits ménagers">
+                <option value="Entretien">
+                <option value="Divers">
+            </datalist>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
             <div class="groupe-formulaire">
-                <label for="prix_achat">Prix d'achat unitaire (FCFA) :</label>
+                <label for="prix_achat">Prix d'achat unitaire en FCFA (Facultatif) :</label>
                 <input type="number" id="prix_achat" name="prix_achat" min="0" step="1" 
                        value="<?= htmlspecialchars($prix_achat) ?>" 
                        placeholder="Ex: 500">
-                <small style="color: var(--couleur-texte-secondaire);">Facultatif (pour le calcul des marges).</small>
             </div>
 
             <div class="groupe-formulaire">
-                <label for="prix_vente">Prix de vente unitaire (FCFA) : *</label>
+                <label for="prix_vente">Prix de vente unitaire (FCFA) :</label>
                 <input type="number" id="prix_vente" name="prix_vente" min="1" step="1" required 
                        value="<?= htmlspecialchars($prix_vente) ?>" 
                        placeholder="Ex: 650">
@@ -175,14 +182,14 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
             <div class="groupe-formulaire">
-                <label for="stock_initial">Stock initial (unités) : *</label>
+                <label for="stock_initial">Stock initial (unités) :</label>
                 <input type="number" id="stock_initial" name="stock_initial" min="0" step="1" required 
                        value="<?= htmlspecialchars($stock_initial) ?>">
                 <small style="color: var(--couleur-texte-secondaire);">Génère automatiquement une entrée de stock si &gt; 0 (RG9).</small>
             </div>
 
             <div class="groupe-formulaire">
-                <label for="seuil">Seuil d'alerte : *</label>
+                <label for="seuil">Seuil d'alerte :</label>
                 <input type="number" id="seuil" name="seuil" min="0" step="1" required 
                        value="<?= htmlspecialchars($seuil) ?>">
                 <small style="color: var(--couleur-texte-secondaire);">Alerte déclenchée si stock &le; seuil (RG4).</small>

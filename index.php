@@ -211,9 +211,6 @@ require_once __DIR__ . '/includes/header.php';
         <a href="<?= BASE_URL ?>ventes/nouvelle.php" class="btn btn-primaire" style="font-size: 0.95rem;">
             🛒 Nouvelle vente
         </a>
-        <a href="<?= BASE_URL ?>produits/ajouter.php" class="btn btn-secondaire" style="font-size: 0.95rem;">
-            ➕ Ajouter un produit
-        </a>
         <a href="<?= BASE_URL ?>stock/entree.php" class="btn btn-succes" style="font-size: 0.95rem;">
             📥 Entrée de stock
         </a>

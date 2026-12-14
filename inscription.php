@@ -193,7 +193,13 @@ $titre_page = "Créer un compte - Boutique de Quartier";
 <body>
     <div class="conteneur page-inscription">
         <div class="carte carte-inscription">
-            <h2 class="carte-titre text-centre">🏪 Boutique de Quartier</h2>
+            <?php $logo_url = url_logo_boutique(); ?>
+            <?php if ($logo_url): ?>
+                <div class="auth-logo-conteneur">
+                    <img src="<?= htmlspecialchars($logo_url) ?>" alt="Logo Boutique" class="auth-logo-img">
+                </div>
+            <?php endif; ?>
+            <h2 class="carte-titre text-centre"><?= $logo_url ? 'Créer un compte' : '🏪 Boutique de Quartier' ?></h2>
             <p class="text-centre" style="margin-bottom: 18px; color: var(--couleur-texte-secondaire);">
                 Création d'un nouveau compte utilisateur
             </p>
@@ -212,7 +218,7 @@ $titre_page = "Créer un compte - Boutique de Quartier";
             <form action="<?= BASE_URL ?>inscription.php" method="POST">
                 <!-- CHOIX DU RÔLE : VENDEUR OU GÉRANT -->
                 <div class="groupe-formulaire">
-                    <label>Type de compte : *</label>
+                    <label>Type de compte :</label>
                     <div class="selecteur-role">
                         <label class="option-role">
                             <input type="radio" name="role" value="vendeur" id="role_vendeur" <?= $role_choisi === 'vendeur' ? 'checked' : '' ?>>
@@ -234,7 +240,7 @@ $titre_page = "Créer un compte - Boutique de Quartier";
                 <!-- LISTE DES GÉRANTS (VISIBLE QUAND VENDEUR EST CHOISI) -->
                 <?php if (!empty($gerants_actifs)): ?>
                     <div class="groupe-formulaire" id="bloc-gerant-rattachement" style="background: #f8fafc; padding: 12px; border-radius: var(--rayon); border: 1px solid var(--bordure);">
-                        <label for="gerant_id">Gérant de rattachement : *</label>
+                        <label for="gerant_id">Gérant de rattachement :</label>
                         <select id="gerant_id" name="gerant_id">
                             <option value="">-- Sélectionner le gérant de la boutique --</option>
                             <?php foreach ($gerants_actifs as $g): ?>
@@ -250,14 +256,14 @@ $titre_page = "Créer un compte - Boutique de Quartier";
                 <?php endif; ?>
 
                 <div class="groupe-formulaire">
-                    <label for="nom">Nom complet : *</label>
+                    <label for="nom">Nom complet :</label>
                     <input type="text" id="nom" name="nom" required autofocus 
                            value="<?= htmlspecialchars($nom) ?>" 
                            placeholder="Ex: Kouamé Jean-Marc">
                 </div>
 
                 <div class="groupe-formulaire">
-                    <label for="login">Identifiant de connexion (login) : *</label>
+                    <label for="login">Identifiant de connexion (login) :</label>
                     <input type="text" id="login" name="login" required 
                            value="<?= htmlspecialchars($login) ?>" 
                            placeholder="Ex: jean_marc26">
@@ -265,7 +271,7 @@ $titre_page = "Créer un compte - Boutique de Quartier";
                 </div>
 
                 <div class="groupe-formulaire">
-                    <label for="email">Adresse e-mail (recommandée) :</label>
+                    <label for="email">Adresse e-mail (Facultatif, recommandée) :</label>
                     <input type="text" id="email" name="email" 
                            value="<?= htmlspecialchars($email) ?>" 
                            placeholder="Ex: jean@gmail.com">
@@ -273,13 +279,13 @@ $titre_page = "Créer un compte - Boutique de Quartier";
                 </div>
 
                 <div class="groupe-formulaire">
-                    <label for="mot_de_passe">Mot de passe : *</label>
+                    <label for="mot_de_passe">Mot de passe :</label>
                     <input type="password" id="mot_de_passe" name="mot_de_passe" required 
                            placeholder="Au moins 8 caractères">
                 </div>
 
                 <div class="groupe-formulaire">
-                    <label for="mot_de_passe_confirm">Confirmer le mot de passe : *</label>
+                    <label for="mot_de_passe_confirm">Confirmer le mot de passe :</label>
                     <input type="password" id="mot_de_passe_confirm" name="mot_de_passe_confirm" required 
                            placeholder="Retapez votre mot de passe">
                 </div>

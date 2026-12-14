@@ -2,42 +2,66 @@
 /**
  * ====================================================================
  * FICHIER : produits/liste.php
- * RÔLE : Catalogue et liste des produits actifs de la boutique.
- * ACCÈS : Vendeurs et gérants.
+ * RÔLE : Catalogue des produits actifs avec filtre par famille (catégorie),
+ *        recherche par nom, pagination et accès à l'importation CSV.
  * ====================================================================
- * Pourquoi ce fichier existe-t-il ?
- * C'est le catalogue de référence. Il permet de consulter les stocks
- * en temps réel, de rechercher un article par son nom et de repérer
- * immédiatement les articles en rupture ou sous leur seuil d'alerte (RG4).
  */
 
-// RÈGLE 7 : Contrôle de connexion
+// RÈGLE 7 : Contrôle de session
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/fonctions.php';
 
 $titre_page = "Catalogue des produits - Boutique";
+$est_gerant = ($_SESSION['role'] === 'gerant');
 
-// 1. GESTION DU FILTRE DE RECHERCHE PAR NOM (GET)
+// 1. FILTRES (GET) : recherche par nom et filtre par famille de produits
 $recherche = trim($_GET['recherche'] ?? '');
+$famille   = trim($_GET['famille'] ?? '');
 
-// RÈGLE 2 : Requêtes préparées pour sécuriser la recherche (exclut les produits supprimés logiquement)
+// Chargement des familles existantes
+$familles_dispos = $pdo->query("SELECT DISTINCT categorie FROM produits WHERE actif = 1 AND supprime = 0 AND categorie IS NOT NULL AND categorie != '' ORDER BY categorie ASC")->fetchAll(PDO::FETCH_COLUMN);
+
+$conditions = ["actif = 1", "supprime = 0"];
+$params = [];
+
 if ($recherche !== '') {
-    // Recherche partielle avec LIKE (ex: %riz%)
-    $sql = "SELECT id, nom, categorie, prix_achat, prix_vente, stock, seuil, actif 
-            FROM produits 
-            WHERE actif = 1 AND supprime = 0 AND nom LIKE :recherche 
-            ORDER BY nom ASC";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([':recherche' => '%' . $recherche . '%']);
-} else {
-    $sql = "SELECT id, nom, categorie, prix_achat, prix_vente, stock, seuil, actif 
-            FROM produits 
-            WHERE actif = 1 AND supprime = 0 
-            ORDER BY categorie ASC, nom ASC";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute();
+    $conditions[] = "nom LIKE :recherche";
+    $params[':recherche'] = '%' . $recherche . '%';
 }
+
+if ($famille !== '') {
+    $conditions[] = "categorie = :famille";
+    $params[':famille'] = $famille;
+}
+
+$where = "WHERE " . implode(" AND ", $conditions);
+
+// 2. PAGINATION (20 produits par page)
+$limite = 20;
+$page = (int) ($_GET['page'] ?? 1);
+if ($page < 1) $page = 1;
+
+$stmt_cnt = $pdo->prepare("SELECT COUNT(*) AS total FROM produits $where");
+$stmt_cnt->execute($params);
+$total_produits = (int) $stmt_cnt->fetch()['total'];
+
+$nb_pages = max(1, (int) ceil($total_produits / $limite));
+if ($page > $nb_pages) $page = $nb_pages;
+$offset = ($page - 1) * $limite;
+
+$sql = "SELECT id, nom, categorie, stock, seuil, actif 
+        FROM produits 
+        $where 
+        ORDER BY categorie ASC, nom ASC 
+        LIMIT :limite OFFSET :offset";
+$stmt = $pdo->prepare($sql);
+foreach ($params as $cle => $val) {
+    $stmt->bindValue($cle, $val);
+}
+$stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
 $produits = $stmt->fetchAll();
 
 require_once __DIR__ . '/../includes/header.php';
@@ -45,19 +69,34 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="carte">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
-        <h2 class="carte-titre" style="margin-bottom: 0;">📦 Catalogue des produits actifs</h2>
-        <a href="<?= BASE_URL ?>produits/ajouter.php" class="btn btn-primaire">
-            ➕ Nouveau produit
-        </a>
+        <h2 class="carte-titre" style="margin-bottom: 0;">📦 Catalogue des produits</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="<?= BASE_URL ?>produits/importer.php" class="btn btn-secondaire">
+                📥 Importer CSV
+            </a>
+            <a href="<?= BASE_URL ?>produits/ajouter.php" class="btn btn-primaire">
+                ➕ Nouveau produit
+            </a>
+        </div>
     </div>
 
-    <!-- Formulaire de recherche par nom -->
-    <form action="<?= BASE_URL ?>produits/liste.php" method="GET" style="display: flex; gap: 10px; margin-bottom: 20px; max-width: 500px;">
+    <!-- Recherche par nom et filtre par famille de produits -->
+    <form action="<?= BASE_URL ?>produits/liste.php" method="GET" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; align-items: center;">
         <input type="text" name="recherche" value="<?= htmlspecialchars($recherche) ?>" 
-               placeholder="Rechercher un produit par son nom..." style="flex: 1;">
+               placeholder="Rechercher un produit..." style="flex: 1; min-width: 200px;">
+
+        <select name="famille" style="min-width: 190px; width: auto;">
+            <option value="">-- Toutes les familles --</option>
+            <?php foreach ($familles_dispos as $fam): ?>
+                <option value="<?= htmlspecialchars($fam) ?>" <?= ($famille === $fam) ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($fam) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+
         <button type="submit" class="btn btn-secondaire">🔍 Filtrer</button>
-        <?php if ($recherche !== ''): ?>
-            <a href="<?= BASE_URL ?>produits/liste.php" class="btn btn-sm btn-secondaire" style="display: flex; align-items: center;">Effacer</a>
+        <?php if ($recherche !== '' || $famille !== ''): ?>
+            <a href="<?= BASE_URL ?>produits/liste.php" class="btn btn-sm btn-secondaire">Effacer</a>
         <?php endif; ?>
     </form>
 
@@ -66,8 +105,7 @@ require_once __DIR__ . '/../includes/header.php';
             <thead>
                 <tr>
                     <th>Désignation</th>
-                    <th>Catégorie</th>
-                    <th class="text-droite">Prix de vente</th>
+                    <th>Famille de produits</th>
                     <th class="text-centre">Stock actuel</th>
                     <th class="text-centre">Seuil d'alerte</th>
                     <th class="text-centre">Actions</th>
@@ -76,29 +114,21 @@ require_once __DIR__ . '/../includes/header.php';
             <tbody>
                 <?php if (empty($produits)): ?>
                     <tr>
-                        <td colspan="6" class="text-centre" style="padding: 24px; color: var(--couleur-texte-secondaire);">
-                            <?= $recherche !== '' ? 'Aucun produit ne correspond à votre recherche.' : 'Le catalogue est actuellement vide.' ?>
+                        <td colspan="5" class="text-centre" style="padding: 24px; color: var(--couleur-texte-secondaire);">
+                            <?= ($recherche !== '' || $famille !== '') ? 'Aucun produit ne correspond à votre recherche.' : 'Le catalogue est actuellement vide.' ?>
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($produits as $p): ?>
-                        <?php 
-                        // RÈGLE RG4 : Alerte si le stock est inférieur ou égal au seuil défini
-                        $est_en_alerte = ($p['stock'] <= $p['seuil']); 
-                        ?>
-                        <tr class="<?= $est_en_alerte ? 'ligne-alerte' : '' ?>">
+                        <?php $est_en_alerte = ((int)$p['stock'] <= (int)$p['seuil']); ?>
+                        <tr>
                             <td>
-                                <!-- RÈGLE 3 : Protection XSS -->
                                 <strong><?= htmlspecialchars($p['nom']) ?></strong>
                                 <?php if ($est_en_alerte): ?>
-                                    <span class="badge-alerte">Alerte stock</span>
+                                    <span class="badge-alerte">Alerte</span>
                                 <?php endif; ?>
                             </td>
                             <td><?= htmlspecialchars($p['categorie'] ?? 'Divers') ?></td>
-                            <td class="text-droite">
-                                <!-- Formatage FCFA selon les consignes -->
-                                <strong><?= htmlspecialchars(formater_fcfa((int)$p['prix_vente'])) ?></strong>
-                            </td>
                             <td class="text-centre">
                                 <span style="font-weight: bold; color: <?= $est_en_alerte ? 'var(--couleur-alerte)' : 'var(--couleur-succes)' ?>;">
                                     <?= (int)$p['stock'] ?>
@@ -108,12 +138,10 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?= (int)$p['seuil'] ?>
                             </td>
                             <td class="text-centre" style="white-space: nowrap;">
-                                <!-- Bouton Modifier accessible à tous (avec restrictions prix pour vendeur dans modifier.php) -->
                                 <a href="<?= BASE_URL ?>produits/modifier.php?id=<?= (int)$p['id'] ?>" class="btn btn-sm btn-secondaire">
                                     ✏️ Modifier
                                 </a>
 
-                                <!-- RÈGLE RG8 & RÈGLE 6 : Seul le gérant peut désactiver ou supprimer un produit, en POST uniquement avec confirmation -->
                                 <?php if ($est_gerant): ?>
                                     <form action="<?= BASE_URL ?>produits/desactiver.php" method="POST" style="display: inline-block; margin-left: 4px;"
                                           onsubmit="return confirm('Désactiver ce produit du catalogue ?');">
@@ -138,6 +166,24 @@ require_once __DIR__ . '/../includes/header.php';
             </tbody>
         </table>
     </div>
+
+    <?php if ($nb_pages > 1): ?>
+        <div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px; align-items: center; flex-wrap: wrap;">
+            <?php
+            $qp = $_GET;
+            unset($qp['page']);
+            $qs = http_build_query($qp);
+            $sep = $qs ? '&' : '';
+            ?>
+            <?php if ($page > 1): ?>
+                <a href="<?= BASE_URL ?>produits/liste.php?page=<?= $page - 1 ?><?= $sep ?><?= $qs ?>" class="btn btn-sm btn-secondaire">&laquo; Précédent</a>
+            <?php endif; ?>
+            <span style="color: var(--couleur-texte-secondaire); font-size: 0.9rem;">Page <?= $page ?> sur <?= $nb_pages ?> (<?= $total_produits ?> produits)</span>
+            <?php if ($page < $nb_pages): ?>
+                <a href="<?= BASE_URL ?>produits/liste.php?page=<?= $page + 1 ?><?= $sep ?><?= $qs ?>" class="btn btn-sm btn-secondaire">Suivant &raquo;</a>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php

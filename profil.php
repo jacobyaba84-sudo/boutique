@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/config/mail.php';
+
 /**
  * ====================================================================
  * FICHIER : profil.php
@@ -12,6 +14,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/fonctions.php';
+
 
 $user_id = (int) $_SESSION['user_id'];
 $erreurs = [];
@@ -69,6 +72,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         $_SESSION['message_succes'] = "Vos paramètres de sécurité et de profil ont été enregistrés.";
+        
+        // php mailer 
+
+
+
+
+
+    // Expéditeur et destinataire
+    
+    $mail->addAddress($email, '');
+
+    // Contenu
+    try{ 
+        $mail->isHTML(true);
+    $mail->Subject = 'Confirmation de votre demande';
+    $mail->Body    = '<h3>Bonjour,</h3><p>Votre demande a bien été enregistrée.</p>';
+    $mail->AltBody = 'Bonjour, votre demande a bien été enregistrée.';
+
+    $mail->send();
+    echo 'Mail envoyé avec succès';
+} catch (Exception $e) {
+    echo "Erreur d'envoi : {$mail->ErrorInfo}";
+}
+        
         header("Location: " . BASE_URL . "profil.php");
         exit;
     }
@@ -80,6 +107,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $titre_page = "Mon profil & Sécurité - Boutique";
 require_once __DIR__ . '/includes/header.php';
+
+
 ?>
 
 <div class="carte" style="max-width: 650px; margin: 0 auto;">
@@ -126,7 +155,7 @@ require_once __DIR__ . '/includes/header.php';
             </label>
             <small style="display: block; margin-top: 6px; color: var(--couleur-texte-secondaire);">
                 Si activée, un code à 6 chiffres vous sera envoyé par e-mail à chaque connexion.
-                (Assurez-vous que <code>config/mail.php</code> est bien configuré.)
+                
             </small>
         </div>
 

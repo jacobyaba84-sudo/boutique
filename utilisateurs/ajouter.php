@@ -72,14 +72,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hash = password_hash($mot_de_passe, PASSWORD_DEFAULT);
 
         try {
-            $sql_insert = "INSERT INTO utilisateurs (nom, login, mot_de_passe, role, actif) 
-                           VALUES (:nom, :login, :mot_de_passe, :role, 1)";
+            $gerant_id_rattache = ($role === 'vendeur') ? (int)$_SESSION['user_id'] : null;
+            $sql_insert = "INSERT INTO utilisateurs (nom, login, mot_de_passe, role, gerant_id, actif) 
+                           VALUES (:nom, :login, :mot_de_passe, :role, :gerant_id, 1)";
             $stmt_insert = $pdo->prepare($sql_insert);
             $stmt_insert->execute([
                 ':nom'          => $nom,
                 ':login'        => $login,
                 ':mot_de_passe' => $hash,
-                ':role'         => $role
+                ':role'         => $role,
+                ':gerant_id'    => $gerant_id_rattache
             ]);
 
             // Audit dans journal_actions

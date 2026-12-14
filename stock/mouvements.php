@@ -2,74 +2,64 @@
 /**
  * ====================================================================
  * FICHIER : stock/mouvements.php
- * RÔLE : Journal d'audit chronologique de tous les mouvements de stock.
+ * RÔLE : Journal d'audit chronologique de tous les mouvements de stock (RG9),
+ *        avec recherche rapide dès les 2 premiers caractères du nom du produit.
  * ====================================================================
- * Pourquoi ce fichier existe-t-il ?
- * RÈGLE RG9 : Chaque entrée (réapprovisionnement, stock initial) et
- * chaque sortie (vente) est tracée. Ce journal permet au commerçant
- * d'auditer l'historique complet de chaque produit et d'expliquer
- * pourquoi une quantité en rayon a changé.
  */
 
-// RÈGLE 7 : Contrôle de session
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/fonctions.php';
 
 $titre_page = "Journal des mouvements de stock - Boutique";
 
-// 1. FILTRE PAR PRODUIT (GET)
-$produit_id = (int) ($_GET['produit_id'] ?? 0);
+// 1. FILTRES (GET) : recherche rapide par nom de produit (dès 2 caractères) + type
+$recherche = trim($_GET['q'] ?? '');
+$type_filtre = trim($_GET['type'] ?? '');
 
-// Chargement des produits pour le menu déroulant de filtrage
-$sql_prods = "SELECT id, nom FROM produits ORDER BY nom ASC";
-$stmt_prods = $pdo->prepare($sql_prods);
-$stmt_prods->execute();
-$tous_produits = $stmt_prods->fetchAll();
+$conditions = [];
+$params = [];
 
-// 2. PAGINATION SIMPLE (20 lignes par page)
+if (mb_strlen($recherche) >= 2) {
+    $conditions[] = "p.nom LIKE :recherche";
+    $params[':recherche'] = '%' . $recherche . '%';
+}
+
+if (in_array($type_filtre, ['entree', 'sortie'], true)) {
+    $conditions[] = "m.type = :type";
+    $params[':type'] = $type_filtre;
+}
+
+$where = !empty($conditions) ? ("WHERE " . implode(" AND ", $conditions)) : "";
+
+// 2. PAGINATION (20 lignes par page)
 $limite = 20;
 $page = (int) ($_GET['page'] ?? 1);
-if ($page < 1) {
-    $page = 1;
-}
+if ($page < 1) $page = 1;
 
-// Calcul du total des lignes pour la pagination
-if ($produit_id > 0) {
-    $sql_count = "SELECT COUNT(*) AS total FROM mouvements_stock WHERE produit_id = :produit_id";
-    $stmt_count = $pdo->prepare($sql_count);
-    $stmt_count->execute([':produit_id' => $produit_id]);
-} else {
-    $sql_count = "SELECT COUNT(*) AS total FROM mouvements_stock";
-    $stmt_count = $pdo->prepare($sql_count);
-    $stmt_count->execute();
-}
+$sql_count = "SELECT COUNT(*) AS total 
+              FROM mouvements_stock m
+              JOIN produits p ON p.id = m.produit_id
+              $where";
+$stmt_count = $pdo->prepare($sql_count);
+$stmt_count->execute($params);
 $total_mouvements = (int) $stmt_count->fetch()['total'];
+
 $nb_pages = max(1, (int) ceil($total_mouvements / $limite));
-if ($page > $nb_pages) {
-    $page = $nb_pages;
-}
+if ($page > $nb_pages) $page = $nb_pages;
 $offset = ($page - 1) * $limite;
 
-// 3. RÉCUPÉRATION DES MOUVEMENTS (du plus récent au plus ancien)
-if ($produit_id > 0) {
-    $sql_mvts = "SELECT m.id, m.date_mvt, m.type, m.quantite, m.motif, p.nom AS produit_nom 
-                 FROM mouvements_stock m
-                 JOIN produits p ON p.id = m.produit_id
-                 WHERE m.produit_id = :produit_id
-                 ORDER BY m.date_mvt DESC, m.id DESC
-                 LIMIT :limite OFFSET :offset";
-    $stmt_mvts = $pdo->prepare($sql_mvts);
-    $stmt_mvts->bindValue(':produit_id', $produit_id, PDO::PARAM_INT);
-} else {
-    $sql_mvts = "SELECT m.id, m.date_mvt, m.type, m.quantite, m.motif, p.nom AS produit_nom 
-                 FROM mouvements_stock m
-                 JOIN produits p ON p.id = m.produit_id
-                 ORDER BY m.date_mvt DESC, m.id DESC
-                 LIMIT :limite OFFSET :offset";
-    $stmt_mvts = $pdo->prepare($sql_mvts);
+// 3. RÉCUPÉRATION DES MOUVEMENTS
+$sql_mvts = "SELECT m.id, m.date_mvt, m.type, m.quantite, m.motif, p.nom AS produit_nom 
+             FROM mouvements_stock m
+             JOIN produits p ON p.id = m.produit_id
+             $where
+             ORDER BY m.date_mvt DESC, m.id DESC
+             LIMIT :limite OFFSET :offset";
+$stmt_mvts = $pdo->prepare($sql_mvts);
+foreach ($params as $cle => $val) {
+    $stmt_mvts->bindValue($cle, $val);
 }
-
 $stmt_mvts->bindValue(':limite', $limite, PDO::PARAM_INT);
 $stmt_mvts->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt_mvts->execute();
@@ -80,25 +70,26 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="carte">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
-        <h2 class="carte-titre" style="margin-bottom: 0;">📜 Journal des mouvements de stock</h2>
-        <a href="<?= BASE_URL ?>stock/entree.php" class="btn btn-primaire">
-            📥 Nouveau réapprovisionnement
-        </a>
+        <h2 class="carte-titre" style="margin-bottom: 0;">📜 Historique des mouvements de stock</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="<?= BASE_URL ?>stock/entree.php" class="btn btn-sm btn-succes">📥 Entrée</a>
+            <a href="<?= BASE_URL ?>stock/sortie.php" class="btn btn-sm btn-danger">📤 Sortie</a>
+        </div>
     </div>
 
-    <!-- Filtre par produit -->
-    <form action="<?= BASE_URL ?>stock/mouvements.php" method="GET" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px;">
-        <label for="produit_id" style="margin-bottom: 0;">Filtrer par produit :</label>
-        <select name="produit_id" id="produit_id" style="max-width: 300px;">
-            <option value="0">-- Tous les produits --</option>
-            <?php foreach ($tous_produits as $tp): ?>
-                <option value="<?= (int)$tp['id'] ?>" <?= ((int)$tp['id'] === $produit_id) ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($tp['nom']) ?>
-                </option>
-            <?php endforeach; ?>
+    <!-- Recherche rapide dès 2 caractères + filtre par type -->
+    <form id="form-filtre-mvt" action="<?= BASE_URL ?>stock/mouvements.php" method="GET" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px;">
+        <input type="text" id="recherche-produit-mvt" name="q" value="<?= htmlspecialchars($recherche) ?>" 
+               placeholder="Rechercher un produit (dès 2 caractères)..." style="flex: 1; min-width: 220px;">
+
+        <select name="type" style="width: auto; min-width: 160px;" onchange="this.form.submit()">
+            <option value="">-- Tous types --</option>
+            <option value="entree" <?= $type_filtre === 'entree' ? 'selected' : '' ?>>⬇️ Entrées</option>
+            <option value="sortie" <?= $type_filtre === 'sortie' ? 'selected' : '' ?>>⬆️ Sorties</option>
         </select>
-        <button type="submit" class="btn btn-sm btn-secondaire">Filtrer</button>
-        <?php if ($produit_id > 0): ?>
+
+        <button type="submit" class="btn btn-sm btn-secondaire">🔍 Filtrer</button>
+        <?php if ($recherche !== '' || $type_filtre !== ''): ?>
             <a href="<?= BASE_URL ?>stock/mouvements.php" class="btn btn-sm btn-secondaire">Réinitialiser</a>
         <?php endif; ?>
     </form>
@@ -108,26 +99,23 @@ require_once __DIR__ . '/../includes/header.php';
             <thead>
                 <tr>
                     <th>Date &amp; heure</th>
-                    <th>Désignation du produit</th>
+                    <th>Produit</th>
                     <th class="text-centre">Type</th>
                     <th class="text-centre">Quantité</th>
-                    <th>Motif de l'opération</th>
+                    <th>Motif / Commentaire</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($mouvements)): ?>
                     <tr>
                         <td colspan="5" class="text-centre" style="padding: 24px; color: var(--couleur-texte-secondaire);">
-                            Aucun mouvement de stock enregistré.
+                            Aucun mouvement de stock trouvé.
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($mouvements as $m): ?>
                         <tr>
-                            <td>
-                                <!-- Formatage lisible de la date -->
-                                <?= htmlspecialchars(date('d/m/Y H:i', strtotime($m['date_mvt']))) ?>
-                            </td>
+                            <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime($m['date_mvt']))) ?></td>
                             <td><strong><?= htmlspecialchars($m['produit_nom']) ?></strong></td>
                             <td class="text-centre">
                                 <?php if ($m['type'] === 'entree'): ?>
@@ -140,7 +128,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     </span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-centre" style="font-weight: bold; font-size: 1.05rem;">
+                            <td class="text-centre" style="font-weight: bold;">
                                 <?= $m['type'] === 'entree' ? '+' : '-' ?><?= (int)$m['quantite'] ?>
                             </td>
                             <td><?= htmlspecialchars($m['motif'] ?? 'Non précisé') ?></td>
@@ -151,27 +139,48 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 
-    <!-- Pagination -->
     <?php if ($nb_pages > 1): ?>
-        <div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px; align-items: center;">
+        <div style="display: flex; justify-content: center; gap: 8px; margin-top: 20px; align-items: center; flex-wrap: wrap;">
+            <?php
+            $qp = $_GET;
+            unset($qp['page']);
+            $qs = http_build_query($qp);
+            $sep = $qs ? '&' : '';
+            ?>
             <?php if ($page > 1): ?>
-                <a href="<?= BASE_URL ?>stock/mouvements.php?page=<?= $page - 1 ?>&produit_id=<?= $produit_id ?>" class="btn btn-sm btn-secondaire">
-                    &laquo; Précédent
-                </a>
+                <a href="<?= BASE_URL ?>stock/mouvements.php?page=<?= $page - 1 ?><?= $sep ?><?= $qs ?>" class="btn btn-sm btn-secondaire">&laquo; Précédent</a>
             <?php endif; ?>
-
             <span style="font-weight: 500; color: var(--couleur-texte-secondaire);">
                 Page <?= $page ?> sur <?= $nb_pages ?> (<?= $total_mouvements ?> mouvements)
             </span>
-
             <?php if ($page < $nb_pages): ?>
-                <a href="<?= BASE_URL ?>stock/mouvements.php?page=<?= $page + 1 ?>&produit_id=<?= $produit_id ?>" class="btn btn-sm btn-secondaire">
-                    Suivant &raquo;
-                </a>
+                <a href="<?= BASE_URL ?>stock/mouvements.php?page=<?= $page + 1 ?><?= $sep ?><?= $qs ?>" class="btn btn-sm btn-secondaire">Suivant &raquo;</a>
             <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>
+
+<script>
+// Recherche rapide dès que l'utilisateur saisit au moins 2 caractères (avec petit délai anti-rebond)
+document.addEventListener("DOMContentLoaded", function () {
+    const inputRech = document.getElementById("recherche-produit-mvt");
+    const form = document.getElementById("form-filtre-mvt");
+    if (!inputRech || !form) return;
+
+    let timer = null;
+    const valeurInitiale = inputRech.value.trim();
+
+    inputRech.addEventListener("input", function () {
+        clearTimeout(timer);
+        const val = inputRech.value.trim();
+        if (val.length >= 2 || (val.length === 0 && valeurInitiale.length >= 2)) {
+            timer = setTimeout(function () {
+                form.submit();
+            }, 350);
+        }
+    });
+});
+</script>
 
 <?php
 require_once __DIR__ . '/../includes/footer.php';

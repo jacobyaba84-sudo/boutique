@@ -23,7 +23,7 @@ require_once __DIR__ . '/../includes/fonctions.php';
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 
 // RÈGLE 2 : Requête préparée pour charger l'utilisateur ciblé
-$sql = "SELECT id, nom, login, role, actif FROM utilisateurs WHERE id = :id LIMIT 1";
+$sql = "SELECT id, nom, login, role, gerant_id, actif FROM utilisateurs WHERE id = :id LIMIT 1";
 $stmt = $pdo->prepare($sql);
 $stmt->execute([':id' => $id]);
 $utilisateur = $stmt->fetch();
@@ -33,6 +33,13 @@ if (!$utilisateur) {
     $_SESSION['message_erreur'] = "Utilisateur introuvable.";
     header("Location: " . BASE_URL . "utilisateurs/liste.php");
     exit;
+}
+
+// Contrôle strict : le gérant ne peut modifier que son propre compte ou ses vendeurs rattachés
+$mon_id = (int) $_SESSION['user_id'];
+if ((int)$utilisateur['id'] !== $mon_id && (int)$utilisateur['gerant_id'] !== $mon_id) {
+    http_response_code(403);
+    die("Accès refusé : vous ne pouvez gérer que vos propres vendeurs.");
 }
 
 // Détection : est-ce que le gérant connecté est en train de modifier son propre compte ?

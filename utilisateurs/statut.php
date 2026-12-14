@@ -37,6 +37,18 @@ if ($id === (int) $_SESSION['user_id']) {
 // Validation du statut (0 ou 1)
 $statut_final = ($nouveau_statut === 1) ? 1 : 0;
 
+// Récupération et contrôle strict : le vendeur doit être rattaché au gérant connecté
+$mon_id = (int) $_SESSION['user_id'];
+$stmt_u = $pdo->prepare("SELECT id, nom, login, gerant_id FROM utilisateurs WHERE id = :id LIMIT 1");
+$stmt_u->execute([':id' => $id]);
+$u_info = $stmt_u->fetch();
+
+if (!$u_info || (int)$u_info['gerant_id'] !== $mon_id) {
+    $_SESSION['message_erreur'] = "Action refusée : vous ne pouvez modifier le statut que de vos propres vendeurs.";
+    header("Location: " . BASE_URL . "utilisateurs/liste.php");
+    exit;
+}
+
 // RÈGLE 2 : Requête préparée pour mettre à jour l'état actif
 $sql = "UPDATE utilisateurs SET actif = :actif WHERE id = :id";
 $stmt = $pdo->prepare($sql);
@@ -45,11 +57,7 @@ $stmt->execute([
     ':id'    => $id
 ]);
 
-// Récupération du login pour l'audit
-$stmt_u = $pdo->prepare("SELECT nom, login FROM utilisateurs WHERE id = :id");
-$stmt_u->execute([':id' => $id]);
-$u_info = $stmt_u->fetch();
-$u_nom = $u_info ? $u_info['nom'] . ' (' . $u_info['login'] . ')' : ('ID ' . $id);
+$u_nom = $u_info['nom'] . ' (' . $u_info['login'] . ')';
 
 $libelle = ($statut_final === 1) ? "réactivé" : "désactivé";
 enregistrer_action($pdo, 'statut_utilisateur', "Compte « " . $u_nom . " » " . $libelle);

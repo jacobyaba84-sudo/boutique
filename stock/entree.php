@@ -93,13 +93,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$titre_page = "Réapprovisionnement de stock - Boutique";
+// Chargement des 15 dernières entrées de stock
+$sql_dernieres = "SELECT m.date_mvt, m.quantite, m.motif, p.nom AS produit_nom 
+                  FROM mouvements_stock m
+                  JOIN produits p ON p.id = m.produit_id
+                  WHERE m.type = 'entree'
+                  ORDER BY m.date_mvt DESC, m.id DESC
+                  LIMIT 15";
+$dernieres_entrees = $pdo->query($sql_dernieres)->fetchAll();
+
+$titre_page = "Entrées de stock - Boutique";
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="carte" style="max-width: 600px; margin: 0 auto;">
+<div class="carte" style="max-width: 750px; margin: 0 auto 24px auto;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h2 class="carte-titre" style="margin-bottom: 0;">📥 Réapprovisionner un produit</h2>
+        <h2 class="carte-titre" style="margin-bottom: 0;">📥 Nouvelle entrée de stock</h2>
         <a href="<?= BASE_URL ?>stock/alertes.php" class="btn btn-sm btn-secondaire">
             ⚠️ Voir les alertes
         </a>
@@ -118,7 +127,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <form action="<?= BASE_URL ?>stock/entree.php" method="POST">
         <div class="groupe-formulaire">
-            <label for="produit_id">Produit à réapprovisionner : *</label>
+            <label for="produit_id">Produit à réapprovisionner :</label>
             <select id="produit_id" name="produit_id" required>
                 <option value="">-- Sélectionnez un produit --</option>
                 <?php foreach ($produits_actifs as $p): ?>
@@ -130,29 +139,57 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="groupe-formulaire">
-            <label for="quantite">Quantité reçue (à ajouter au stock) : *</label>
+            <label for="quantite">Quantité reçue (à ajouter au stock) :</label>
             <input type="number" id="quantite" name="quantite" min="1" step="1" required 
                    placeholder="Ex: 20, 50, 100...">
-            <small style="color: var(--couleur-texte-secondaire);">Nombre d'unités livrées par le grossiste.</small>
         </div>
 
         <div class="groupe-formulaire">
-            <label for="motif">Motif / Commentaire de l'entrée :</label>
+            <label for="motif">Commentaire / Motif (Facultatif) :</label>
             <input type="text" id="motif" name="motif" 
-                   value="Réapprovisionnement" 
-                   placeholder="Ex: Réapprovisionnement, Livraison Adjamé, Correction...">
-            <small style="color: var(--couleur-texte-secondaire);">Sera conservé dans le journal des mouvements (RG9).</small>
+                   placeholder="Ex: Réapprovisionnement, Livraison Adjamé... (par défaut : Réapprovisionnement)">
         </div>
 
-        <div style="display: flex; gap: 10px; margin-top: 24px;">
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
             <button type="submit" class="btn btn-succes" style="flex: 1;">
                 ✅ Valider l'entrée en stock
             </button>
             <a href="<?= BASE_URL ?>stock/mouvements.php" class="btn btn-secondaire">
-                Historique des mouvements
+                Historique complet
             </a>
         </div>
     </form>
+</div>
+
+<!-- LISTE DES DERNIÈRES ENTRÉES DE STOCK -->
+<div class="carte" style="max-width: 750px; margin: 0 auto;">
+    <h3 class="carte-titre">📜 Dernières entrées de stock</h3>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date &amp; heure</th>
+                    <th>Produit</th>
+                    <th class="text-centre">Quantité ajoutée</th>
+                    <th>Commentaire / Motif</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($dernieres_entrees)): ?>
+                    <tr><td colspan="4" class="text-centre">Aucune entrée enregistrée.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($dernieres_entrees as $e): ?>
+                        <tr>
+                            <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime($e['date_mvt']))) ?></td>
+                            <td><strong><?= htmlspecialchars($e['produit_nom']) ?></strong></td>
+                            <td class="text-centre" style="color: var(--couleur-succes); font-weight: bold;">+<?= (int)$e['quantite'] ?></td>
+                            <td><?= htmlspecialchars($e['motif'] ?? 'Réapprovisionnement') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <?php

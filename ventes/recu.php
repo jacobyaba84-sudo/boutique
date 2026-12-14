@@ -73,7 +73,11 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- TICKET DE CAISSE STYLISÉ -->
     <div class="carte" id="ticket-de-caisse" style="font-family: monospace, sans-serif; background: #ffffff; border: 1px dashed #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
         <div style="text-align: center; border-bottom: 1px dashed var(--bordure); padding-bottom: 12px; margin-bottom: 14px;">
-            <h3 style="font-size: 1.3rem; margin-bottom: 4px;">🏪 BOUTIQUE DU QUARTIER</h3>
+            <?php if (!empty($logo_url)): ?>
+                <img src="<?= htmlspecialchars($logo_url) ?>" alt="Logo Boutique" style="height: 68px; width: auto; object-fit: contain; display: block; margin: 0 auto 6px auto;">
+            <?php else: ?>
+                <h3 style="font-size: 1.3rem; margin-bottom: 4px;">🏪 BOUTIQUE DU QUARTIER</h3>
+            <?php endif; ?>
             <p style="font-size: 0.85rem; color: var(--couleur-texte-secondaire);">Côte d'Ivoire • Ventes au détail (FCFA)</p>
             <p style="font-size: 0.9rem; font-weight: bold; margin-top: 6px;">TICKET N° #<?= str_pad((string)$vente['id'], 6, '0', STR_PAD_LEFT) ?></p>
             <small style="color: var(--couleur-texte-secondaire);">Date : <?= date('d/m/Y à H:i:s', strtotime($vente['date_vente'])) ?></small><br>

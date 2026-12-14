@@ -24,7 +24,8 @@ $role_choisi = $_POST['role_choisi'] ?? $_GET['role'] ?? 'vendeur';
 if (!in_array($role_choisi, ['vendeur', 'gerant'], true)) {
     $role_choisi = 'vendeur';
 }
-$ip_client = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+$ip_client = obtenir_ip_client();
+$logo_url  = url_logo_boutique();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $login = trim($_POST['login'] ?? '');
@@ -234,7 +235,12 @@ $titre_page = "Connexion - Gestion de Boutique";
 <body>
     <div class="conteneur page-connexion">
         <div class="carte carte-connexion">
-            <h2 class="carte-titre text-centre">🏪 Boutique de Quartier</h2>
+            <?php if ($logo_url): ?>
+                <div class="auth-logo-conteneur">
+                    <img src="<?= htmlspecialchars($logo_url) ?>" alt="Logo Boutique" class="auth-logo-img">
+                </div>
+            <?php endif; ?>
+            <h2 class="carte-titre text-centre"><?= $logo_url ? 'Connexion' : '🏪 Boutique de Quartier' ?></h2>
             <p class="text-centre" style="margin-bottom: 18px; color: var(--couleur-texte-secondaire);">
                 Choisissez votre espace pour vous connecter
             </p>

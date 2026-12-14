@@ -122,6 +122,12 @@ $titre_page = "Mot de passe oublié - Boutique";
 <body>
     <div class="conteneur page-auth">
         <div class="carte carte-auth">
+            <?php $logo_url = url_logo_boutique(); ?>
+            <?php if ($logo_url): ?>
+                <div class="auth-logo-conteneur">
+                    <img src="<?= htmlspecialchars($logo_url) ?>" alt="Logo Boutique" class="auth-logo-img">
+                </div>
+            <?php endif; ?>
             <h2 class="carte-titre text-centre">🔑 Mot de passe oublié</h2>
             <p class="text-centre" style="margin-bottom: 20px; color: var(--couleur-texte-secondaire); font-size: 0.95rem;">
                 Saisissez votre adresse e-mail ou votre identifiant pour recevoir un lien de réinitialisation.

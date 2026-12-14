@@ -18,10 +18,14 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// S'assure que les constantes BASE_URL, ROOT_PATH et l'objet $pdo sont disponibles
+// S'assure que les constantes BASE_URL, ROOT_PATH, $pdo et le logo sont disponibles
 if (!defined('BASE_URL') || !isset($pdo)) {
     require_once __DIR__ . '/../config/db.php';
 }
+if (!function_exists('url_logo_boutique')) {
+    require_once __DIR__ . '/fonctions.php';
+}
+$logo_url = url_logo_boutique();
 
 // Récupération des informations de la session utilisateur
 $utilisateur_nom  = $_SESSION['nom'] ?? $_SESSION['utilisateur_nom'] ?? null;
@@ -103,7 +107,14 @@ if (isset($pdo)) {
             <span></span>
             <span></span>
         </button>
-        <a href="<?= BASE_URL ?>index.php" class="logo-mobile">🏪 <strong>Boutique</strong></a>
+        <a href="<?= BASE_URL ?>index.php" class="logo-mobile">
+            <?php if ($logo_url): ?>
+                <img src="<?= htmlspecialchars($logo_url) ?>" alt="Logo Boutique" class="logo-mobile-img">
+            <?php else: ?>
+                <span>🏪</span>
+            <?php endif; ?>
+            <strong>Boutique</strong>
+        </a>
         <?php if ($nb_produits_alerte > 0): ?>
             <a href="<?= BASE_URL ?>stock/alertes.php" class="badge-alerte-mobile" title="Produits en alerte">
                 ⚠️ <?= $nb_produits_alerte ?>
@@ -121,7 +132,12 @@ if (isset($pdo)) {
         <aside class="barre-laterale" id="barre-laterale">
             <div class="sidebar-en-tete">
                 <a href="<?= BASE_URL ?>index.php" class="sidebar-logo" title="Boutique de Quartier">
-                    🏪 <span class="sidebar-texte">Boutique de Quartier</span>
+                    <?php if ($logo_url): ?>
+                        <img src="<?= htmlspecialchars($logo_url) ?>" alt="Logo Boutique" class="sidebar-logo-img">
+                    <?php else: ?>
+                        <span>🏪</span>
+                    <?php endif; ?>
+                    <span class="sidebar-texte">Boutique de Quartier</span>
                 </a>
                 <button id="btn-replier-sidebar" class="btn-replier-sidebar" type="button" title="Replier / Déplier le menu" aria-label="Replier ou déplier le menu">
                     ◀
@@ -200,11 +216,8 @@ if (isset($pdo)) {
                         <span class="sidebar-fleche">▾</span>
                     </button>
                     <div class="sidebar-sous-menu">
-                        <a href="<?= BASE_URL ?>produits/liste.php" class="sidebar-lien <?= ($est_actif('produits/liste.php') || $est_actif('produits/index.php') || $est_actif('produits/modifier.php')) ? 'actif' : '' ?>" title="Catalogue">
+                        <a href="<?= BASE_URL ?>produits/liste.php" class="sidebar-lien <?= $est_actif('produits/') ? 'actif' : '' ?>" title="Catalogue des produits">
                             <span class="sidebar-icone">📦</span> <span class="sidebar-texte">Catalogue</span>
-                        </a>
-                        <a href="<?= BASE_URL ?>produits/ajouter.php" class="sidebar-lien <?= $est_actif('produits/ajouter.php') ? 'actif' : '' ?>" title="Ajouter un produit">
-                            <span class="sidebar-icone">➕</span> <span class="sidebar-texte">Ajouter un produit</span>
                         </a>
                     </div>
                 </div>
@@ -228,7 +241,7 @@ if (isset($pdo)) {
                     </div>
                 </div>
 
-                <!-- GROUPE : ALERTES -->
+                <!-- GROUPE : ALERTES & JOURNAL -->
                 <div class="sidebar-groupe" data-groupe="surveillance">
                     <button type="button" class="sidebar-groupe-btn">
                         <span class="sidebar-groupe-titre">Surveillance</span>
@@ -240,6 +253,9 @@ if (isset($pdo)) {
                             <?php if ($nb_produits_alerte > 0): ?>
                                 <span class="badge-alerte-nav"><?= $nb_produits_alerte ?></span>
                             <?php endif; ?>
+                        </a>
+                        <a href="<?= BASE_URL ?>journal.php" class="sidebar-lien <?= $est_actif('journal.php') ? 'actif' : '' ?>" title="<?= $est_gerant ? 'Journal d\'actions (équipe)' : 'Mon journal d\'actions' ?>">
+                            <span class="sidebar-icone">🛡️</span> <span class="sidebar-texte"><?= $est_gerant ? 'Journal d\'actions' : 'Mes actions' ?></span>
                         </a>
                     </div>
                 </div>
@@ -254,9 +270,6 @@ if (isset($pdo)) {
                         <div class="sidebar-sous-menu">
                             <a href="<?= BASE_URL ?>utilisateurs/liste.php" class="sidebar-lien <?= $est_actif('utilisateurs/') ? 'actif' : '' ?>" title="Utilisateurs">
                                 <span class="sidebar-icone">👥</span> <span class="sidebar-texte">Utilisateurs</span>
-                            </a>
-                            <a href="<?= BASE_URL ?>journal.php" class="sidebar-lien <?= $est_actif('journal.php') ? 'actif' : '' ?>" title="Journal d'actions">
-                                <span class="sidebar-icone">🛡️</span> <span class="sidebar-texte">Journal d'actions</span>
                             </a>
                             <a href="<?= BASE_URL ?>corbeille.php" class="sidebar-lien <?= $est_actif('corbeille.php') ? 'actif' : '' ?>" title="Corbeille">
                                 <span class="sidebar-icone">🗑️</span> <span class="sidebar-texte">Corbeille</span>

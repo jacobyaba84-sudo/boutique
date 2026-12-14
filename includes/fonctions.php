@@ -121,7 +121,7 @@ function enregistrer_action(
             $role = $_SESSION['role'] ?? $_SESSION['utilisateur_role'] ?? 'inconnu';
         }
 
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $ip = obtenir_ip_client();
         $user_agent = substr($_SERVER['HTTP_USER_AGENT'] ?? 'Inconnu', 0, 255);
 
         $sql = "INSERT INTO journal_actions (utilisateur_id, nom_utilisateur, role, action, details, ip_adresse, user_agent, created_at)
@@ -161,6 +161,46 @@ function est_mode_dev_local(): bool {
     $hote = strtolower($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost');
     $hote = explode(':', $hote)[0];
     return in_array($hote, ['localhost', '127.0.0.1', '::1'], true);
+}
+
+/**
+ * Récupère et normalise l'adresse IP du client en privilégiant IPv4 locale.
+ * 
+ * Pourquoi cette fonction ?
+ * Sous WAMP (Windows), Apache reçoit souvent "::1" (loopback IPv6) au lieu de
+ * "127.0.0.1" (IPv4). Pour une lecture plus claire dans le journal d'audit,
+ * on convertit "::1" (et les adresses IPv4 mappées "::ffff:x.x.x.x") en IPv4.
+ */
+function obtenir_ip_client(): string {
+    $ip = trim($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+
+    if ($ip === '::1' || $ip === '0:0:0:0:0:0:0:1') {
+        return '127.0.0.1';
+    }
+
+    if (stripos($ip, '::ffff:') === 0) {
+        $ipv4 = substr($ip, 7);
+        if (filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return $ipv4;
+        }
+    }
+
+    return $ip;
+}
+
+/**
+ * Retourne l'URL du logo de la boutique s'il existe dans assets/img/,
+ * ou null pour permettre un repli propre (ex: emoji ou texte).
+ */
+function url_logo_boutique(): ?string {
+    $base = defined('BASE_URL') ? BASE_URL : '/boutique/';
+    foreach (['logo-boutique.png', 'logo-boutique.jpg', 'logo-boutique.jpeg', 'logo-boutique.webp'] as $fichier) {
+        $chemin_disque = __DIR__ . '/../assets/img/' . $fichier;
+        if (file_exists($chemin_disque)) {
+            return $base . 'assets/img/' . $fichier . '?v=' . @filemtime($chemin_disque);
+        }
+    }
+    return null;
 }
 
 /**
